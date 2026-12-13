@@ -1,0 +1,166 @@
+// 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+import { attestationId } from "../../packages/core/src/scan/index.ts";
+import { scanNextSchema, type ScanNext } from "../../packages/core/src/scan/schemas.ts";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { callApi } from "./api.ts";
+import { isTransient, validateRound } from "./finish.ts";
+import {
+  attestLink,
+  listRounds,
+  nextOffer,
+  pointsText,
+  roundAttestation,
+  signRequest,
+  sumReports,
+  type Round,
+  type SignedRecord,
+} from "./rounds.ts";
+import {
+  DECLINES_FILE,
+  closingJson,
+  closingLines,
+  declinesLine,
+  fail,
+  guardOf,
+  plural,
+  readDeclines,
+  shapeProblem,
+  writeJson,
+  type Deps,
+  type Outcome,
+  type Problem,
+} from "./shared.ts";
+
+export type NextResponse = ScanNext;
+
+export type AreaLeft = NextResponse["areasLeft"][number];
+
+export const isNextResponse = guardOf<NextResponse>(scanNextSchema);
+
+export function signedRecord(attestationId: string, next: NextResponse): SignedRecord {
+  return { attestationId, round: next.round, points: next.points };
+}
+
+const SHAPE = shapeProblem("next", "the next round", "pnpm scan next");
+
+type Asked = { kind: "signed"; next: NextResponse } | { kind: "unsigned" } | { kind: "failed"; issues: Problem[] };
+
+async function ask(deps: Deps, id: string): Promise<Asked> {
+  const fetched = await callApi(deps, `/scan/next?attestation=${id}`, undefined, "pnpm scan next");
+  if (!fetched.ok) {
+    return fetched.issues.some((issue) => issue.code === "unknown_attestation") ? { kind: "unsigned" } : { kind: "failed", issues: fetched.issues };
+  }
+  return isNextResponse(fetched.body) ? { kind: "signed", next: fetched.body } : { kind: "failed", issues: [SHAPE] };
+}
+
+const roundName = (round: number | null, label: string) => (round === null ? label : `Round ${round} (${label})`);
+
+export async function runNext(deps: Deps): Promise<Outcome> {
+  const rounds = await listRounds(deps);
+  const waiting = rounds.filter((round) => round.status === "waiting");
+  if (waiting.length === 0 && !rounds.some((round) => round.status === "signed")) {
+    return fail("next", [{ path: "rounds", message: "No round is waiting to be signed; run `pnpm scan file` and have the user sign first." }]);
+  }
+
+  const lines: string[] = [];
+  const unsigned: { round: Round; payload: string }[] = [];
+  let latest: { round: number; next: NextResponse } | undefined;
+  for (const round of waiting) {
+    const current = await roundAttestation(deps, round);
+    if (current === undefined) {
+      return fail("next", [
+        { path: round.paths.attestation, message: `${round.paths.attestation} isn't a finished attestation; run \`pnpm scan finish --area ${round.area}\` until it passes, then \`pnpm scan file\`.` },
+      ]);
+    }
+    const id = await attestationId(current.attestation);
+    const asked = await ask(deps, id);
+    if (asked.kind === "failed") return fail("next", asked.issues);
+    if (asked.kind === "unsigned") {
+      unsigned.push({ round, payload: current.payload });
+      lines.push(`${round.label}: not signed yet (attestation ${id}).`);
+      continue;
+    }
+    await writeJson(deps, round.paths.signed, signedRecord(id, asked.next));
+    round.signed = signedRecord(id, asked.next);
+    round.status = "signed";
+    if (latest === undefined || (asked.next.round ?? 0) >= latest.round) latest = { round: asked.next.round ?? 0, next: asked.next };
+    lines.push(`${roundName(asked.next.round, round.label)} is signed: ${pointsText(asked.next.points)}. Attestation id ${id}; drafts in ${round.paths.dir}/.`);
+  }
+
+  if (latest !== undefined) await rm(join(deps.root, DECLINES_FILE), { force: true });
+
+  const live: { round: Round; payload: string }[] = [];
+  const dead: Problem[] = [];
+  for (const entry of unsigned) {
+    const { round } = entry;
+    const checked = await validateRound(deps, round.area, "pnpm scan next", `\`pnpm scan finish --area ${round.area}\` and \`pnpm scan next\` again`);
+    if (checked.ok) live.push(entry);
+    else if (checked.issues.every(isTransient)) return fail("next", checked.issues);
+    else dead.push(...checked.issues.map((issue) => ({ ...issue, path: `${round.area} ${issue.path}` })));
+  }
+  if (dead.length > 0) {
+    return fail("next", dead, lines, { unsigned: unsigned.map(({ round }) => round.area) });
+  }
+
+  if (live.length > 0) {
+    const declines = await readDeclines(deps);
+    const { unfiled, filed } = await sumReports(deps, live.map(({ round }) => round));
+    const names = live.map(({ round }) => round.label);
+    const closing = signRequest({ rounds: live.length, link: attestLink(deps, live.map((u) => u.payload)), unfiled, filed });
+    return fail(
+      "next",
+      [
+        {
+          path: "unsigned",
+          message: `${joinNames(names)} ${names.length === 1 ? "isn't" : "aren't"} signed yet; file only the drafts of the signed rounds, and end the turn with the sign request below.`,
+        },
+      ],
+      [...lines, ...(declines > 0 ? [declinesLine(declines)] : []), ...closingLines(closing)],
+      { unsigned: live.map(({ round }) => round.area), declines, ...closingJson(closing) },
+    );
+  }
+
+  const signed = rounds.filter((round) => round.signed !== undefined);
+  if (latest === undefined) {
+    const last = signed.reduce((a, b) => ((b.signed!.round ?? 0) >= (a.signed!.round ?? 0) ? b : a));
+    const asked = await ask(deps, last.signed!.attestationId);
+    if (asked.kind === "failed") return fail("next", asked.issues);
+    if (asked.kind === "unsigned") {
+      return fail("next", [{ path: last.paths.signed, message: `The server no longer has the ${last.label} round; tell the user, since it may have been voided.` }]);
+    }
+    latest = { round: asked.next.round ?? 0, next: asked.next };
+  }
+  const next = latest.next;
+  const taken = new Set(rounds.map((round) => round.area));
+  const suggestion = next.areasLeft.find((area) => !taken.has(area.id));
+  const points = signed.reduce((sum, round) => sum + BigInt(round.signed!.points), 0n).toString();
+  const closing = nextOffer({
+    signedRounds: signed.length,
+    pointsAtomic: points,
+    release: next.release,
+    nextRound: next.nextRound,
+    nextAmountAtomic: next.nextPaid ? next.nextRewardAtomic : "0",
+    suggestion,
+  });
+  return {
+    ok: true,
+    command: "next",
+    lines: [...(lines.length > 0 ? lines : [`${plural(signed.length, "round")} of Gleam v${next.release} signed in this checkout.`]), ...closingLines(closing)],
+    issues: [],
+    json: {
+      rounds: signed.map((round) => ({ area: round.area, ...round.signed })),
+      release: next.release,
+      pointsAtomic: points,
+      nextRound: next.nextRound,
+      nextRewardAtomic: next.nextRewardAtomic,
+      nextPaid: next.nextPaid,
+      suggested: suggestion?.id ?? null,
+      ...closingJson(closing),
+    },
+  };
+}
+
+function joinNames(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}

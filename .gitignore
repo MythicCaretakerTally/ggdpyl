@@ -1,0 +1,47 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# Workspace (pnpm + WXT)
+node_modules/
+.output/
+.wxt/
+dist/
+stats.html
+stats-*.json
+web-ext.config.ts
+*.log
+test-results/
+playwright-report/
+
+# Editor / OS
+.DS_Store
+POINTS.md
+todo.md
+LEDGER_INSTALLER.md
+LAUNCH.md
+docs/MOBILE.md
+
+.env
+local.env
+.playwright-mcp
+.gleam-scan/
+CLAUDE.local.md
+*.crx
+
+# fastlane
+apps/mobile/fastlane/report.xml
+apps/mobile/fastlane/test_output/
+apps/mobile/ios/App/output/
+apps/mobile/ios/App/*.ipa
+apps/mobile/ios/App/*.dSYM.zip
+apps/mobile/fastlane/*.p8
+apps/mobile/fastlane/*.json
+apps/mobile/fastlane/*.jks
+apps/mobile/fastlane/*.keystore
+apps/mobile/.bundle/
+
+# Stryker (stryker.config.mjs)
+.stryker-tmp/
+reports/
+stryker-setup-*.js
+
+# Local account and console notes
+ACCOUNTS.md

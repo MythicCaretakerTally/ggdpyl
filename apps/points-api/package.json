@@ -1,0 +1,29 @@
+{
+  "name": "@gleam/points-api",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "drop-code": "tsx scripts/drop-code.ts",
+    "funnel": "tsx scripts/funnel.ts",
+    "scan-award": "tsx scripts/scan-award.ts",
+    "scan-backfill": "tsx scripts/scan-backfill.ts",
+    "scan-void": "tsx scripts/scan-void.ts",
+    "scan-dock": "tsx scripts/scan-dock.ts"
+  },
+  "dependencies": {
+    "@gleam/core": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-validator": "^0.9.1",
+    "hono": "^5.0.2",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1"
+  }
+}

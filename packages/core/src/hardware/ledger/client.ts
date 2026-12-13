@@ -1,0 +1,334 @@
+// 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+import { readDataItemFields, dataItemSignatureData, type DataItemTag } from "../../arweave/data-item";
+import { verifyRsaPss } from "../../arweave/rsa-pss";
+import { transactionSignatureData, type ArweaveTransactionJson } from "../../arweave/transaction";
+import { base64UrlToBytes, bytesToBase64Url } from "../../vault/base64";
+import type { UnsignedPayload } from "../../vault/signing";
+import { LedgerError, SW_OK, statusWordError } from "./errors";
+import { encodeTransactionForLedger, ledgerChunks } from "./serialize";
+import type { LedgerTransport } from "./transport";
+import { USER_ERRORS, userErrorMessage } from "../../models/user-errors";
+import { isArweaveId } from "../../models/arweave-id";
+import { errorMessage } from "../../models/error-message";
+import { concatBytes } from "../../models/bytes";
+import { addressFromOwner } from "../../keys/address";
+import type { LedgerMode } from "../../models/wallet";
+
+/**
+ * The Arweave Ledger app's device protocol, plus the Permaweb fork's
+ * command for signing a data item. The device signs after showing the
+ * payload, answers with the 48-byte hash it computed, and sends the
+ * signature back in two calls. This checks that hash against its own
+ * computation before fetching the signature. A mismatch fails here
+ * instead of signing the wrong bytes.
+ */
+
+type Bytes = Uint8Array<ArrayBuffer>;
+
+const CLA = 0x44;
+const INS = {
+  getVersion: 0x00,
+  getAddress: 0x01,
+  sign: 0x02,
+  signDataItem: 0x03,
+  getSignature: 0x10,
+  getMode: 0x06,
+  getPublicKey: 0x20,
+} as const;
+const P1_INIT = 0;
+const P1_ADD = 1;
+const P1_LAST = 2;
+
+const APP_INFO_APDU = Uint8Array.from([0xb0, 0x01, 0x00, 0x00]);
+
+const KEY_HALF = 256;
+const KEY_LENGTH = 512;
+const DEEP_HASH_LENGTH = 48;
+const MAX_TAGS = 16;
+const DATA_ITEM_OWNER_OFFSET = 2 + 512;
+const SW_INS_NOT_SUPPORTED = 0x6d00;
+const MODE_REPLY_LENGTH = 44;
+
+export const LEDGER_MAX_PAYLOAD_BYTES = 16 * 1024;
+export const LEDGER_NANO_S_MAX_PAYLOAD_BYTES = 8 * 1024;
+export const LEDGER_NANO_S_TARGET_ID = 0x31100004;
+
+export interface LedgerAppVersion {
+  testMode: boolean;
+  major: number;
+  minor: number;
+  patch: number;
+  locked: boolean;
+  targetId?: number;
+}
+
+export type LedgerArweaveApp = "Arweave" | "Permaweb";
+
+export interface LedgerAppInfo {
+  name: string;
+  version: string;
+  app: LedgerArweaveApp | null;
+}
+
+export interface LedgerAccount {
+  address: string;
+  owner: string;
+  publicKey: Bytes;
+}
+
+export interface LedgerSignOptions {
+  maxBytes?: number;
+}
+
+export function ledgerMaxPayloadBytes(version: LedgerAppVersion): number {
+  return version.targetId === LEDGER_NANO_S_TARGET_ID ? LEDGER_NANO_S_MAX_PAYLOAD_BYTES : LEDGER_MAX_PAYLOAD_BYTES;
+}
+
+function invalidResponse(what: string): LedgerError {
+  return new LedgerError("invalid-response", userErrorMessage("ledgerUnexpectedReply", { detail: what }));
+}
+
+export function parseLedgerAppInfo(data: Uint8Array): LedgerAppInfo {
+  if (data[0] !== 1) throw invalidResponse("app info format");
+  const readField = (offset: number): [string, number] => {
+    const length = data[offset];
+    if (length === undefined || offset + 1 + length > data.byteLength) throw invalidResponse("app info length");
+    let text = "";
+    for (const byte of data.subarray(offset + 1, offset + 1 + length)) text += String.fromCharCode(byte);
+    return [text, offset + 1 + length];
+  };
+  const [name, versionOffset] = readField(1);
+  const [version] = readField(versionOffset);
+  const app = name === "Arweave" || name === "Permaweb" ? name : null;
+  return { name, version, app };
+}
+
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.byteLength === b.byteLength && a.every((byte, index) => byte === b[index]);
+}
+
+function ownerMismatch(): LedgerError {
+  return new LedgerError("owner-mismatch", userErrorMessage("ledgerOwnerMismatch"));
+}
+
+export class LedgerArweaveClient {
+  constructor(private readonly transport: LedgerTransport) {}
+
+  close(): Promise<void> {
+    return this.transport.close();
+  }
+
+  private async send(apdu: Uint8Array): Promise<Bytes> {
+    const reply = await this.transport.exchange(apdu);
+    if (reply.byteLength < 2) throw invalidResponse("no status word");
+    const statusWord = (reply[reply.byteLength - 2]! << 8) | reply[reply.byteLength - 1]!;
+    const body = Uint8Array.from(reply.subarray(0, reply.byteLength - 2));
+    if (statusWord !== SW_OK) throw statusWordError(statusWord, body);
+    return body;
+  }
+
+  private command(ins: number, p1 = 0, p2 = 0, data: Uint8Array = new Uint8Array()): Promise<Bytes> {
+    if (data.byteLength > 255) throw new Error("APDU data is limited to 255 bytes.");
+    return this.send(concatBytes(Uint8Array.from([CLA, ins, p1, p2, data.byteLength]), data));
+  }
+
+  async getVersion(): Promise<LedgerAppVersion> {
+    const data = await this.command(INS.getVersion);
+    if (data.byteLength < 5) throw invalidResponse("version length");
+    const version: LedgerAppVersion = {
+      testMode: data[0] !== 0,
+      major: data[1]!,
+      minor: data[2]!,
+      patch: data[3]!,
+      locked: data[4] !== 0,
+    };
+    if (data.byteLength >= 9) {
+      version.targetId = ((data[5]! << 24) | (data[6]! << 16) | (data[7]! << 8) | data[8]!) >>> 0;
+    }
+    return version;
+  }
+
+  async getAppInfo(): Promise<LedgerAppInfo> {
+    return parseLedgerAppInfo(await this.send(APP_INFO_APDU));
+  }
+
+  async getAddress({ verify = false }: { verify?: boolean } = {}): Promise<string> {
+    const data = await this.command(INS.getAddress, verify ? 1 : 0);
+    let address = "";
+    for (const byte of data) address += String.fromCharCode(byte);
+    if (!isArweaveId(address)) throw invalidResponse("address");
+    return address;
+  }
+
+  /**
+   * The mode the Permaweb app (1.1.5 and later) is in, answered with the
+   * address it derives there. Older apps and the stock Arweave app don't
+   * know the command (0x6d00), and a mode byte this client doesn't know
+   * reads the same: no mode.
+   */
+  async getMode(address: string): Promise<LedgerMode | undefined> {
+    let data: Bytes;
+    try {
+      data = await this.command(INS.getMode);
+    } catch (error) {
+      if (error instanceof LedgerError && error.statusWord === SW_INS_NOT_SUPPORTED) return undefined;
+      throw error;
+    }
+    if (data.byteLength !== MODE_REPLY_LENGTH) throw invalidResponse("mode length");
+    let reported = "";
+    for (const byte of data.subarray(0, MODE_REPLY_LENGTH - 1)) reported += String.fromCharCode(byte);
+    if (reported !== address) throw invalidResponse("mode address");
+    const mode = data[MODE_REPLY_LENGTH - 1];
+    return mode === 0 ? "standard" : mode === 1 ? "legacy" : undefined;
+  }
+
+  async getPublicKey(): Promise<Bytes> {
+    return this.readTwoHalves(INS.getPublicKey, "public key");
+  }
+
+  async getAccount({ verify = false }: { verify?: boolean } = {}): Promise<LedgerAccount> {
+    const address = await this.getAddress({ verify });
+    const publicKey = await this.getPublicKey();
+    if ((await addressFromOwner(bytesToBase64Url(publicKey))) !== address) {
+      throw new LedgerError("identity-mismatch", userErrorMessage("ledgerAddressMismatch"));
+    }
+    return { address, owner: bytesToBase64Url(publicKey), publicKey };
+  }
+
+  async signPayload(payload: UnsignedPayload, options?: LedgerSignOptions): Promise<Bytes> {
+    switch (payload.kind) {
+      case "transaction":
+        return this.signTransaction(payload.transaction, options);
+      case "dataItem":
+        return this.signDataItem(payload.raw, options);
+      case "message":
+        throw new LedgerError("unsupported-payload", LEDGER_MESSAGE_UNSUPPORTED);
+    }
+  }
+
+  async signTransaction(tx: ArweaveTransactionJson, { maxBytes = LEDGER_MAX_PAYLOAD_BYTES }: LedgerSignOptions = {}): Promise<Bytes> {
+    if (tx.format !== 2) {
+      throw new LedgerError("unsupported-payload", userErrorMessage("ledgerFormat2Only"));
+    }
+    // The app shows a Target screen before signing and fails if the transaction has no target.
+    if (!tx.target) throw new LedgerError("unsupported-payload", LEDGER_TARGET_REQUIRED_MESSAGE);
+    if (tx.tags.length > MAX_TAGS) {
+      throw new LedgerError("too-many-tags", userErrorMessage("ledgerTooManyTags", { max: MAX_TAGS }));
+    }
+    const header = encodeTransactionForLedger(tx);
+    if (header.byteLength > maxBytes) {
+      throw new LedgerError("payload-too-large", userErrorMessage("ledgerTagsTooLarge"));
+    }
+    const expected = await transactionSignatureData(tx);
+    if (!equalBytes(await this.getPublicKey(), base64UrlToBytes(tx.owner))) throw ownerMismatch();
+
+    // The app expects a 20-byte chunk first but ignores what's in it.
+    const deepHash = await this.sendChunks(INS.sign, ledgerChunks(new Uint8Array(20), header));
+    return this.finishSigning(deepHash, expected, tx.owner, "transaction");
+  }
+
+  /** Needs the Permaweb app. The stock Arweave app has no data-item command. */
+  async signDataItem(raw: Uint8Array, { maxBytes = LEDGER_MAX_PAYLOAD_BYTES }: LedgerSignOptions = {}): Promise<Bytes> {
+    if (raw.byteLength < 2 || raw[0] !== 1 || raw[1] !== 0) {
+      throw new LedgerError("unsupported-payload", userErrorMessage("ledgerType1Only"));
+    }
+    if (raw.byteLength > maxBytes) {
+      throw new LedgerError("payload-too-large", userErrorMessage("ledgerDataItemTooLarge"));
+    }
+    let tags: DataItemTag[];
+    let expected: Bytes;
+    try {
+      tags = readDataItemFields(raw).tags;
+      expected = await dataItemSignatureData(raw);
+    } catch (error) {
+      throw new LedgerError("unsupported-payload", errorMessage(error));
+    }
+    if (tags.length > MAX_TAGS) {
+      throw new LedgerError("too-many-tags", userErrorMessage("ledgerTooManyTags", { max: MAX_TAGS }));
+    }
+    checkPermawebTags(tags);
+
+    const { app } = await this.getAppInfo();
+    if (app === "Arweave") throw permawebRequired();
+    if (app === null) throw statusWordError(0x6e00);
+    const owner = raw.subarray(DATA_ITEM_OWNER_OFFSET, DATA_ITEM_OWNER_OFFSET + KEY_LENGTH);
+    if (!equalBytes(await this.getPublicKey(), owner)) throw ownerMismatch();
+
+    let deepHash: Bytes;
+    try {
+      deepHash = await this.sendChunks(INS.signDataItem, ledgerChunks(new Uint8Array(), raw));
+    } catch (error) {
+      if (error instanceof LedgerError && error.statusWord === SW_INS_NOT_SUPPORTED) throw permawebRequired();
+      throw error;
+    }
+    return this.finishSigning(deepHash, expected, bytesToBase64Url(owner), "data item");
+  }
+
+  private async sendChunks(ins: number, chunks: Bytes[]): Promise<Bytes> {
+    let reply = new Uint8Array();
+    for (let index = 0; index < chunks.length; index += 1) {
+      const p1 = index === 0 ? P1_INIT : index === chunks.length - 1 ? P1_LAST : P1_ADD;
+      reply = await this.command(ins, p1, 0, chunks[index]);
+    }
+    if (reply.byteLength < DEEP_HASH_LENGTH) throw invalidResponse("deep hash length");
+    return reply.slice(0, DEEP_HASH_LENGTH);
+  }
+
+  private async finishSigning(deepHash: Uint8Array, expected: Bytes, owner: string, what: string): Promise<Bytes> {
+    if (!equalBytes(deepHash, expected)) {
+      throw new LedgerError(
+        "hash-mismatch",
+        userErrorMessage("ledgerSignedDifferent", { field: what }),
+      );
+    }
+    // The device erases the signature once both halves are read. A failure here needs signing again from scratch.
+    let signature: Bytes;
+    try {
+      signature = await this.readTwoHalves(INS.getSignature, "signature");
+    } catch (error) {
+      throw new LedgerError("signature-incomplete", userErrorMessage("ledgerSignatureUnread"), error instanceof LedgerError ? error.statusWord : undefined);
+    }
+    if (!(await verifyRsaPss(owner, expected, signature))) {
+      throw new LedgerError("signature-invalid", userErrorMessage("ledgerSignatureInvalid"));
+    }
+    return signature;
+  }
+
+  private async readTwoHalves(ins: number, what: string): Promise<Bytes> {
+    const first = await this.command(ins, 0, 0);
+    const second = await this.command(ins, 0, 1);
+    if (first.byteLength !== KEY_HALF || second.byteLength !== KEY_HALF) throw invalidResponse(`${what} length`);
+    return concatBytes(first, second);
+  }
+}
+
+function checkPermawebTags(tags: DataItemTag[]): void {
+  const printable = (text: string) => /^[\x20-\x7e]*$/.test(text);
+  const seen = new Set<string>();
+  for (const { name, value } of tags) {
+    if (!name || !printable(name) || !printable(value)) {
+      throw new LedgerError(
+        "unsupported-tags",
+        userErrorMessage("ledgerTagNotAscii", { name }),
+      );
+    }
+    if (seen.has(name)) {
+      throw new LedgerError("unsupported-tags", userErrorMessage("ledgerDuplicateTag", { name }));
+    }
+    seen.add(name);
+  }
+}
+
+export const LEDGER_PERMAWEB_INSTALLER_URL = "https://arweave.net/DkgYUWIl593qN_2OVeGxgK5ZHtv6ERIb_llTzzAQ594";
+
+export const LEDGER_PERMAWEB_REQUIRED_REASON: string = USER_ERRORS.ledgerPermawebReason;
+
+export const LEDGER_PERMAWEB_REQUIRED_MESSAGE = userErrorMessage("ledgerPermawebRequired", { url: LEDGER_PERMAWEB_INSTALLER_URL });
+
+export const LEDGER_TARGET_REQUIRED_MESSAGE: string = USER_ERRORS.ledgerTargetRequired;
+
+export const LEDGER_MESSAGE_UNSUPPORTED: string = USER_ERRORS.ledgerMessageUnsupported;
+
+function permawebRequired(): LedgerError {
+  return new LedgerError("permaweb-app-required", LEDGER_PERMAWEB_REQUIRED_MESSAGE);
+}

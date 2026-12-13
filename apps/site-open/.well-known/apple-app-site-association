@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["2GYJRK444L.app.gleamwallet"],
+        "components": [
+          { "/": "/invite", "?": { "code": "?*" } },
+          { "/": "/attest" },
+          { "/": "/browse", "?": { "url": "?*" } }
+        ]
+      }
+    ]
+  }
+}

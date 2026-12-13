@@ -1,0 +1,52 @@
+// 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+import * as Comlink from "comlink";
+
+/**
+ * Comlink's `expose` reaches any property path. A path like
+ * `["dispatch", "constructor"]` would hand the other side `Function`. Only
+ * one-segment calls to `methods` with plain cloned arguments pass.
+ */
+function isAllowedCall(data: unknown, methods: ReadonlySet<unknown>): boolean {
+  if (typeof data !== "object" || data === null) return false;
+  const { type, path, argumentList } = data as Record<string, unknown>;
+  return (
+    type === "APPLY" &&
+    Array.isArray(path) &&
+    path.length === 1 &&
+    methods.has(path[0]) &&
+    Array.isArray(argumentList) &&
+    argumentList.every((arg) => typeof arg === "object" && arg !== null && (arg as { type?: unknown }).type === "RAW")
+  );
+}
+
+export function exposeMethods<T extends object>(target: T, methods: ReadonlyArray<keyof T & string>, endpoint: Comlink.Endpoint): void {
+  const allowed: ReadonlySet<unknown> = new Set(methods);
+  // Registered before comlink's own listener. It runs first and can stop the call.
+  endpoint.addEventListener("message", (event) => {
+    if (!isAllowedCall((event as MessageEvent).data, allowed)) event.stopImmediatePropagation();
+  });
+  Comlink.expose(target, endpoint);
+}
+
+export type WorkerScope = { postMessage(message: unknown, transfer: Transferable[]): void };
+
+export function requestChannel<T>(scope: WorkerScope, type: string): Comlink.Remote<T> {
+  const channel = new MessageChannel();
+  scope.postMessage({ type, port: channel.port2 }, [channel.port2]);
+  return Comlink.wrap<T>(channel.port1);
+}
+
+export function serveOnce<T extends object>(
+  worker: Worker,
+  type: string,
+  target: T,
+  methods: ReadonlyArray<keyof T & string>,
+): void {
+  let served = false;
+  worker.addEventListener("message", (event: MessageEvent<unknown>) => {
+    const data = event.data as { type?: unknown; port?: unknown } | null;
+    if (served || data?.type !== type || !(data.port instanceof MessagePort)) return;
+    served = true;
+    exposeMethods(target, methods, data.port);
+  });
+}

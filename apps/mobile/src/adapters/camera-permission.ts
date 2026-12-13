@@ -1,0 +1,24 @@
+// 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+import { registerPlugin } from "@capacitor/core";
+import type { CameraPermission, CameraPermissionPort } from "@gleam/app/src/app-platform/types.ts";
+
+export interface CameraPermissionPlugin {
+  checkPermissions(): Promise<{ camera: string }>;
+  requestPermissions(): Promise<{ camera: string }>;
+  openSettings(): Promise<void>;
+}
+
+/** On Android, `prompt-with-rationale` still shows the OS prompt. It counts as `prompt`. */
+function permission(state: string): CameraPermission {
+  if (state === "granted") return "granted";
+  if (state === "prompt" || state === "prompt-with-rationale") return "prompt";
+  return "denied";
+}
+
+export function createCameraPermission(plugin = registerPlugin<CameraPermissionPlugin>("CameraPermission")): CameraPermissionPort {
+  return {
+    status: async () => permission((await plugin.checkPermissions()).camera),
+    request: async () => permission((await plugin.requestPermissions()).camera),
+    openSettings: () => plugin.openSettings(),
+  };
+}

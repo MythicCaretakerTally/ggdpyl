@@ -1,0 +1,188 @@
+// 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+import { useEffect, useState } from "react";
+import type { RuntimePort } from "@gleam/core";
+import { PasswordField } from "@gleam/ui/src/components/onboarding/index.ts";
+import { SkeletonRow } from "@gleam/ui/src/components/wallet/index.ts";
+import { ToggleRow } from "@gleam/ui/src/primitives/setting-rows.tsx";
+import type { BiometricAvailability, BiometricUnlockPort } from "../../../app-platform/types";
+import { BiometricError, biometryLabel, biometryTitle } from "../../../biometrics/biometrics";
+import { Spinner } from "../../unlock/src/UnlockScreen";
+import { useT, type MessageKey } from "../../../i18n";
+import { errorText } from "../../../i18n/errors";
+import { ButtonPair } from "@gleam/ui/src/primitives/button-pair.tsx";
+
+type Notice = { text: string; tone: "muted" | "error" };
+
+type Unavailable = Extract<BiometricAvailability, { available: false }>;
+
+type SectionState =
+  | { kind: "loading" }
+  | {
+      kind: "ready";
+      availability: BiometricAvailability;
+      enrolled: boolean;
+      setUp: boolean;
+      phase: "idle" | "checking" | "enrolling" | "removing";
+      passwordError?: string;
+      notice?: Notice;
+    };
+
+const UNAVAILABLE_KEYS = {
+  "not-enrolled": "lockSettings.bioNotEnrolled",
+  "no-passcode": "lockSettings.bioNoPasscode",
+  unavailable: "lockSettings.bioUnavailable",
+} as const satisfies Record<Unavailable["reason"], MessageKey>;
+
+export function BiometricSection({ runtime, biometrics }: { runtime: RuntimePort; biometrics: BiometricUnlockPort }) {
+  const t = useT();
+  const [state, setState] = useState<SectionState>({ kind: "loading" });
+  const [password, setPassword] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [availability, enrolled] = await Promise.all([
+        biometrics.availability().catch((): BiometricAvailability => ({ available: false, reason: "unavailable" })),
+        biometrics.isEnrolled().catch(() => false),
+      ]);
+      if (!cancelled) setState({ kind: "ready", availability, enrolled, setUp: false, phase: "idle" });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [biometrics]);
+
+  const kind = state.kind === "ready" && state.availability.available ? state.availability.kind : "biometrics";
+  const title = biometryTitle(kind);
+  const label = biometryLabel(kind);
+
+  const handleEnrol = async () => {
+    if (state.kind !== "ready") return;
+    const ready = state;
+    setState({ ...ready, phase: "checking", passwordError: undefined, notice: undefined });
+    try {
+      await runtime.send<{ password: string }, void>({ type: "checkVaultPassword", payload: { password } });
+    } catch (error) {
+      setState({ ...ready, phase: "idle", passwordError: errorText(error) });
+      return;
+    }
+    setState({ ...ready, phase: "enrolling", passwordError: undefined, notice: undefined });
+    try {
+      await biometrics.enrol(password);
+    } catch (error) {
+      setState({
+        ...ready,
+        phase: "idle",
+        notice:
+          error instanceof BiometricError && error.reason === "cancelled"
+            ? { text: t("lockSettings.bioCancelled", { title }), tone: "muted" }
+            : { text: t("lockSettings.bioTurnOnFailed", { label }), tone: "error" },
+      });
+      return;
+    }
+    setPassword("");
+    setState({ ...ready, enrolled: true, setUp: false, phase: "idle" });
+  };
+
+  const handleRemove = async () => {
+    if (state.kind !== "ready") return;
+    const ready = state;
+    setState({ ...ready, phase: "removing", notice: undefined });
+    try {
+      await biometrics.remove();
+      setState({ ...ready, enrolled: false, phase: "idle" });
+    } catch (error) {
+      setState({ ...ready, phase: "idle", notice: { text: errorText(error), tone: "error" } });
+    }
+  };
+
+  const busy = state.kind === "ready" && state.phase !== "idle";
+
+  const cancelSetUp = () => {
+    if (state.kind !== "ready") return;
+    setPassword("");
+    setState({ ...state, setUp: false, passwordError: undefined, notice: undefined });
+  };
+
+  return (
+    <div>
+      {state.kind === "loading" ? (
+        <SkeletonRow />
+      ) : (
+        <ToggleRow
+          title={t("lockSettings.bioUnlockWith", { label })}
+          description={
+            state.enrolled
+              ? state.availability.available
+                ? t("lockSettings.bioPasswordStillWorks")
+                : t("lockSettings.bioCantCheck")
+              : state.availability.available
+                ? t("lockSettings.bioUseInstead", { label })
+                : t(UNAVAILABLE_KEYS[state.availability.reason])
+          }
+          checked={state.enrolled}
+          disabled={busy || (!state.enrolled && !state.availability.available)}
+          onToggle={() => {
+            if (state.enrolled) void handleRemove();
+            else if (state.setUp) cancelSetUp();
+            else setState({ ...state, setUp: true, notice: undefined });
+          }}
+        />
+      )}
+      {state.kind === "ready" && state.setUp && !state.enrolled ? (
+        <form
+          className="flex flex-col gap-4 pt-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy && password.length > 0) void handleEnrol();
+          }}
+        >
+          <PasswordField
+            label={t("lockSettings.password")}
+            placeholder={t("lockSettings.passwordPlaceholder")}
+            autoFocus
+            autoComplete="current-password"
+            value={password}
+            disabled={busy}
+            onChange={(event) => setPassword(event.target.value)}
+            errorMessage={state.passwordError}
+          />
+          <ButtonPair
+            cancelLabel={t("lockSettings.cancel")}
+            onCancel={cancelSetUp}
+            cancelDisabled={busy}
+            confirmType="submit"
+            confirmDisabled={busy || password.length === 0}
+            confirmBusy={busy}
+            confirmLabel={
+              state.phase === "checking" ? (
+                t("lockSettings.checking")
+              ) : state.phase === "enrolling" ? (
+                <>
+                  <Spinner />
+                  <span aria-hidden="true">{t("lockSettings.waiting")}</span>
+                  <span className="sr-only">{t("lockSettings.waitingFor", { label })}</span>
+                </>
+              ) : (
+                t("lockSettings.turnOn")
+              )
+            }
+          />
+        </form>
+      ) : null}
+      {state.kind === "ready" && state.notice ? (
+        <p
+          role={state.notice.tone === "error" ? "alert" : "status"}
+          className={state.notice.tone === "error" ? "pt-1 text-caption text-warning" : "pt-1 text-caption text-muted"}
+        >
+          {state.notice.text}
+        </p>
+      ) : null}
+      {state.kind === "ready" && state.setUp && !state.enrolled ? (
+        <p className="pt-2.5 text-caption leading-relaxed text-faint">
+          {t("lockSettings.bioKeepPassword", { label })}
+        </p>
+      ) : null}
+    </div>
+  );
+}

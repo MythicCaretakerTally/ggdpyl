@@ -1,0 +1,49 @@
+// free signals: https://194-242-56-10.sslip.io/m/gh
+import { describe, expect, it, vi } from "vitest";
+import { unwrapWithPasskey, wrapWithPasskey } from "./passkey";
+
+const CREDENTIAL_ID = "cred-1";
+
+function prf(fill: number): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(32).fill(fill);
+}
+
+describe("passkey wrapping", () => {
+  it("round-trips the secret with the same PRF output and credential", async () => {
+    const wrapped = await wrapWithPasskey("correct horse battery staple", prf(7), CREDENTIAL_ID);
+    await expect(unwrapWithPasskey(wrapped, prf(7), CREDENTIAL_ID)).resolves.toBe("correct horse battery staple");
+  });
+
+  it("never stores the secret in the clear", async () => {
+    const wrapped = await wrapWithPasskey("correct horse battery staple", prf(7), CREDENTIAL_ID);
+    expect(atob(wrapped.ciphertext)).not.toContain("correct horse");
+  });
+
+  it("refuses a different PRF output", async () => {
+    const wrapped = await wrapWithPasskey("secret", prf(7), CREDENTIAL_ID);
+    await expect(unwrapWithPasskey(wrapped, prf(8), CREDENTIAL_ID)).rejects.toThrow(/didn't unlock/);
+  });
+
+  it("refuses the ciphertext under another credential id", async () => {
+    const wrapped = await wrapWithPasskey("secret", prf(7), CREDENTIAL_ID);
+    await expect(unwrapWithPasskey(wrapped, prf(7), "cred-2")).rejects.toThrow(/didn't unlock/);
+  });
+
+  it("rejects a PRF output that isn't 32 bytes", async () => {
+    await expect(wrapWithPasskey("secret", new Uint8Array(16), CREDENTIAL_ID)).rejects.toThrow(/unexpected/);
+  });
+});
+
+describe("passkey wrapping key", () => {
+  it("is a non-extractable AES-256-GCM key", async () => {
+    const deriveKey = vi.spyOn(crypto.subtle, "deriveKey");
+    try {
+      await wrapWithPasskey("secret", prf(7), CREDENTIAL_ID);
+      const key = (await deriveKey.mock.results[0]!.value) as CryptoKey;
+      expect(key.extractable).toBe(false);
+      expect(key.algorithm).toMatchObject({ name: "AES-GCM", length: 256 });
+    } finally {
+      deriveKey.mockRestore();
+    }
+  });
+});

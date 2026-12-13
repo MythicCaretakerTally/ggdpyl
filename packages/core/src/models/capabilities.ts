@@ -1,0 +1,132 @@
+// 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+import type { ProviderMethod } from "./method-privileges";
+import type { WalletMethod } from "./wallet";
+import { USER_ERRORS, userErrorMessage } from "./user-errors";
+
+/**
+ * What a wallet of a given kind can do. Hardware wallets sign on the
+ * device, so anything that needs the private key in Gleam (decrypt,
+ * export) is out, and some signing formats depend on what
+ * the device firmware supports.
+ */
+export interface WalletCapabilities {
+  /** Sign Arweave L1 transactions: AR sends, dApp `sign`/`dispatch`. */
+  signTransaction: boolean;
+  /** Let `dispatch` post small data transactions as a bundled data item instead of on L1. */
+  dispatchViaBundler: boolean;
+  /** Sign ANS-104 data items: AO sends, `signDataItem`, `batchSignDataItem`. */
+  signDataItem: boolean;
+  /** `signMessage`. A device may support only SHA-256 (see `HARDWARE_MESSAGE_HASH`). */
+  signMessage: boolean;
+  decrypt: boolean;
+  exportKey: boolean;
+  /** Encrypt to the wallet's own public key. */
+  encrypt: boolean;
+  /**
+   * Join or leave Gleam Points. A keyfile proves ownership with
+   * `signMessage`, a hardware wallet by signing a 0-AR transaction that is
+   * never posted (`points/ownership.ts`).
+   */
+  points: boolean;
+}
+
+const KEYFILE: WalletCapabilities = {
+  signTransaction: true,
+  dispatchViaBundler: true,
+  signDataItem: true,
+  signMessage: true,
+  decrypt: true,
+  exportKey: true,
+  encrypt: true,
+  points: true,
+};
+
+const NONE: WalletCapabilities = {
+  signTransaction: false,
+  dispatchViaBundler: false,
+  signDataItem: false,
+  signMessage: false,
+  decrypt: false,
+  exportKey: false,
+  encrypt: false,
+  points: false,
+};
+
+const CAPABILITIES: Record<WalletMethod, WalletCapabilities> = {
+  jwk: KEYFILE,
+  // The Keystone hashes a message and signs the hash, which is
+  // `signMessage` with SHA-256.
+  keystone: {
+    ...NONE,
+    signTransaction: true,
+    dispatchViaBundler: true,
+    signDataItem: true,
+    signMessage: true,
+    encrypt: true,
+    points: true,
+  },
+  // Data items need the beta Permaweb app; the stock Arweave app has no
+  // data-item command. Which app is installed isn't known until signing, so
+  // data items stay on and the signer refuses them on the Arweave app with
+  // copy pointing to the installer. `dispatch` stays on L1 so it works with
+  // either app.
+  ledger: {
+    ...NONE,
+    signTransaction: true,
+    signDataItem: true,
+    encrypt: true,
+    points: true,
+  },
+  // Modeled but never produced: no Arweave operation applies.
+  ethereum: NONE,
+  // No key anywhere: Gleam only reads this address.
+  watch: NONE,
+};
+
+/** The only `signMessage` hash a hardware wallet signs with. */
+export const HARDWARE_MESSAGE_HASH = "SHA-256";
+
+export function capabilitiesFor(method: WalletMethod): WalletCapabilities {
+  return CAPABILITIES[method];
+}
+
+type ProviderCapability = Exclude<keyof WalletCapabilities, "dispatchViaBundler" | "exportKey" | "points">;
+
+/** The capability each signing provider method needs, and how to name it to the user. */
+const PROVIDER_REQUIREMENTS: Partial<Record<ProviderMethod, { capability: ProviderCapability; action: string }>> = {
+  sign: { capability: "signTransaction", action: "sign transactions" },
+  dispatch: { capability: "signTransaction", action: "send transactions" },
+  signDataItem: { capability: "signDataItem", action: "sign data items" },
+  batchSignDataItem: { capability: "signDataItem", action: "sign data items" },
+  transferAoTokens: { capability: "signDataItem", action: "send AO tokens" },
+  signMessage: { capability: "signMessage", action: "sign messages" },
+  decrypt: { capability: "decrypt", action: "decrypt data" },
+  encrypt: { capability: "encrypt", action: "encrypt data" },
+};
+
+export function unsupportedOperationMessage(action: string): string {
+  return userErrorMessage("unsupportedAction", { action });
+}
+
+/** Why a site can't connect while a watch wallet is active. */
+export const WATCH_ONLY_CONNECT_REFUSAL: string = USER_ERRORS.watchOnlyConnect;
+
+/** Why a wallet of `walletMethod` can't `action`, or null when it has `capability`. */
+export function capabilityRefusal(
+  walletMethod: WalletMethod,
+  capability: keyof WalletCapabilities,
+  action: string,
+): string | null {
+  if (capabilitiesFor(walletMethod)[capability]) return null;
+  if (walletMethod === "watch") return userErrorMessage("watchOnlyAction", { action });
+  return unsupportedOperationMessage(action);
+}
+
+/**
+ * Why a wallet of `walletMethod` can't serve provider `method`, or null
+ * when it can (or the method signs nothing).
+ */
+export function providerMethodRefusal(walletMethod: WalletMethod, method: ProviderMethod): string | null {
+  const requirement = PROVIDER_REQUIREMENTS[method];
+  return requirement ? capabilityRefusal(walletMethod, requirement.capability, requirement.action) : null;
+}

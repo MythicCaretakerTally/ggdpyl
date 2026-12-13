@@ -1,0 +1,45 @@
+// 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+import { AccountAvatar, ShortAddress } from "@gleam/ui/src/components/wallet/index.ts";
+import { useAddressIdentity } from "../../../address-identity";
+import { useT } from "../../../i18n";
+
+/**
+ * One address row with an identicon, using the same generator as
+ * `WalletSwitcherView`. Shared between the saved-contacts picker in
+ * `SendView` and the Contacts screen in Settings, so an address looks
+ * the same everywhere it's shown.
+ */
+export function AddressRow({
+  address,
+  name,
+  note,
+  onSelect,
+}: {
+  address: string;
+  name: string | null;
+  /** Plain faint text at the row's end. */
+  note?: string;
+  onSelect: () => void;
+}) {
+  const t = useT();
+  const identity = useAddressIdentity();
+  const avatarSvg = identity.avatarSvg(address);
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="flex w-full items-center gap-2.5 rounded-lg px-3.5 py-2 text-left hover:bg-hover"
+    >
+      <AccountAvatar svgMarkup={avatarSvg} label={name ? t("activity.avatarOf", { name }) : t("activity.addressAvatar")} size={32} />
+      {name ? (
+        <span className="flex min-w-0 flex-1 flex-col gap-px">
+          <span className="truncate text-label font-semibold text-foreground">{name}</span>
+          <ShortAddress address={address} tone="quiet" className="text-caption" />
+        </span>
+      ) : (
+        <ShortAddress address={address} className="min-w-0 flex-1 text-label" />
+      )}
+      {note ? <span className="flex-shrink-0 text-caption text-faint">{note}</span> : null}
+    </button>
+  );
+}

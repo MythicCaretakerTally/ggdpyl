@@ -1,0 +1,245 @@
+// 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+import { readdir } from "node:fs/promises";
+import { z } from "zod";
+import { join } from "node:path";
+import { formatPoints } from "../../packages/app/src/screens/points/src/formatPoints.ts";
+import {
+  CHALLENGE_SIZE,
+  SCAN_AREAS,
+  encodeAttestationPayload,
+  isAttestationId,
+  isScanAreaId,
+  parseAttestation,
+  scanArea,
+  type ParsedAttestation,
+  type ScanAreaId,
+} from "../../packages/core/src/scan/index.ts";
+import { areaCountsSchema, atomicSchema } from "../../packages/core/src/scan/schemas.ts";
+import { callApi, type ApiResult } from "./api.ts";
+import { advisoryDrafts, prDrafts } from "./readability.ts";
+import {
+  ROUNDS_DIR,
+  guardOf,
+  isChallengeResponse,
+  plural,
+  readJson,
+  readText,
+  releaseSchema,
+  roundPaths,
+  shapeProblem,
+  type ChallengeResponse,
+  type Deps,
+} from "./shared.ts";
+
+export interface SignedRecord {
+  attestationId: string;
+  round: number | null;
+  points: string;
+}
+
+export type RoundStatus = "open" | "waiting" | "signed";
+
+// Open until finish passes. It then waits for next to see the signature. After that it is signed.
+export interface Round {
+  area: ScanAreaId;
+  label: string;
+  paths: ReturnType<typeof roundPaths>;
+  challenge: ChallengeResponse | undefined;
+  startedAt: number | undefined;
+  signed: SignedRecord | undefined;
+  status: RoundStatus;
+}
+
+
+const isSignedRecord = guardOf<SignedRecord>(
+  z.object({
+    attestationId: z.string().refine(isAttestationId),
+    round: z
+      .number()
+      .refine((n) => Number.isInteger(n) && n >= 1)
+      .nullable(),
+    points: atomicSchema,
+  }),
+);
+
+export async function readRound(deps: Deps, area: ScanAreaId): Promise<Round> {
+  const paths = roundPaths(area);
+  const challenge = await readJson(deps, paths.challenge);
+  const started = Number((await readText(deps, paths.startedAt))?.trim());
+  const signed = await readJson(deps, paths.signed);
+  const finished = (await readText(deps, paths.finished)) !== undefined;
+  const signedRecord = isSignedRecord(signed) ? signed : undefined;
+  return {
+    area,
+    label: scanArea(area).label,
+    paths,
+    challenge: isChallengeResponse(challenge) ? challenge : undefined,
+    startedAt: Number.isFinite(started) && started > 0 ? started : undefined,
+    signed: signedRecord,
+    status: signedRecord ? "signed" : finished ? "waiting" : "open",
+  };
+}
+
+export async function listRounds(deps: Deps): Promise<Round[]> {
+  let names: string[];
+  try {
+    names = await readdir(join(deps.root, ROUNDS_DIR));
+  } catch {
+    return [];
+  }
+  const rounds = await Promise.all(names.filter(isScanAreaId).map((area) => readRound(deps, area)));
+  const tier = (round: Round) => scanArea(round.area).tier;
+  return rounds.sort((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity) || tier(a) - tier(b));
+}
+
+export function signedRoundBase(rounds: readonly Round[]): number {
+  return rounds.reduce((max, round) => Math.max(max, round.signed?.round ?? (round.signed ? 1 : 0)), 0);
+}
+
+export async function roundAttestation(deps: Deps, round: Round): Promise<{ attestation: ParsedAttestation; payload: string } | undefined> {
+  const parsed = parseAttestation(await readJson(deps, round.paths.attestation));
+  return parsed.ok ? { attestation: parsed.attestation, payload: encodeAttestationPayload(parsed.attestation) } : undefined;
+}
+
+export async function roundReports(deps: Deps, round: Round): Promise<{ drafts: string[]; unfiled: number; filed: number }> {
+  const drafts = [...(await advisoryDrafts(deps, round.paths.dir)), ...(await prDrafts(deps, round.paths.dir))];
+  const listed = new Set(
+    ((await readText(deps, round.paths.filed)) ?? "")
+      .split("\n")
+      .map((line) => line.trim().split(/\s+/)[0] ?? "")
+      .filter(Boolean),
+  );
+  const filed = drafts.filter((draft) => listed.has(draft.slice(draft.lastIndexOf("/") + 1))).length;
+  return { drafts, unfiled: drafts.length - filed, filed };
+}
+
+export async function sumReports(deps: Deps, rounds: readonly Round[]): Promise<{ unfiled: number; filed: number }> {
+  let unfiled = 0;
+  let filed = 0;
+  for (const round of rounds) {
+    const reports = await roundReports(deps, round);
+    unfiled += reports.unfiled;
+    filed += reports.filed;
+  }
+  return { unfiled, filed };
+}
+
+export interface AreaSummary {
+  id: ScanAreaId;
+  label: string;
+  tier: number;
+  functions: number;
+  examined: number;
+}
+
+const isAreasResponse = guardOf<{ release: string; areas: AreaSummary[] }>(
+  z.object({ release: releaseSchema, areas: z.array(areaCountsSchema) }),
+);
+
+export async function fetchAreas(deps: Deps, rerun: string): Promise<{ ok: true; release: string; areas: AreaSummary[] } | Extract<ApiResult, { ok: false }>> {
+  const fetched = await callApi(deps, "/scan/areas", undefined, rerun);
+  if (!fetched.ok) return fetched;
+  if (!isAreasResponse(fetched.body)) {
+    return { ok: false, issues: [shapeProblem("areas", "the areas", rerun)] };
+  }
+  return { ok: true, release: fetched.body.release, areas: fetched.body.areas.map((a) => ({ ...a, tier: scanArea(a.id).tier })) };
+}
+
+export function byLeastCovered(a: AreaSummary, b: AreaSummary): number {
+  return a.examined * b.functions - b.examined * a.functions || a.tier - b.tier;
+}
+
+export function freeAreas(areas: readonly AreaSummary[] | undefined, taken: ReadonlySet<ScanAreaId>): Suggestion[] {
+  if (areas === undefined) return SCAN_AREAS.filter((area) => !taken.has(area.id)).map((area) => ({ id: area.id, label: area.label }));
+  return areas
+    .filter((area) => area.functions >= CHALLENGE_SIZE && !taken.has(area.id))
+    .sort(byLeastCovered)
+    .map(({ id, label, functions, examined }) => ({ id, label, functions, examined }));
+}
+
+export interface Suggestion {
+  id: ScanAreaId;
+  label: string;
+  functions?: number;
+  examined?: number;
+}
+
+function coverageClause(area: Suggestion): string {
+  if (area.functions === undefined || area.examined === undefined) return `${area.label} is next`;
+  const unexamined = area.functions - area.examined;
+  if (unexamined <= 0) return `${area.label} is the least-covered area left`;
+  if (area.examined === 0) return `nobody has examined any of the ${area.functions} functions in ${area.label} yet`;
+  return `nobody has examined ${unexamined} of the ${area.functions} functions in ${area.label} yet`;
+}
+
+function rewardClause(round: number, amountAtomic: string | undefined): string {
+  if (amountAtomic === undefined) return `Round ${round} earns points even with no findings`;
+  if (amountAtomic === "0") return `Round ${round} is recorded but earns no points`;
+  return `Round ${round} earns ${formatPoints(amountAtomic)} points even with no findings`;
+}
+
+export const pointsText = (atomic: string) => (atomic === "0" ? "no points" : `${formatPoints(atomic)} points`);
+
+function signList(rounds: number, reports: number): string {
+  const what = rounds === 1 ? "the round" : `the ${rounds} rounds`;
+  return reports > 0 ? `${what} and file ${plural(reports, "report")}` : what;
+}
+
+export function roundOffer(input: {
+  round: number;
+  label: string;
+  release: string;
+  waiting: number;
+  reports: number;
+  nextRound: number;
+  nextAmountAtomic: string | undefined;
+  suggestion: Suggestion | undefined;
+}): string[] {
+  const ready = `Round ${input.round} (${input.label}) is ready.`;
+  if (input.suggestion === undefined) return [`${ready} ${everyAreaHere(input.release, input.waiting, input.reports)}`];
+  const waiting =
+    input.reports > 0
+      ? `${plural(input.waiting, "round")} and ${plural(input.reports, "report")} are waiting to be signed.`
+      : `${plural(input.waiting, "round")} ${input.waiting === 1 ? "is" : "are"} waiting to be signed.`;
+  const offer = `${rewardClause(input.nextRound, input.nextAmountAtomic)}, and ${coverageClause(input.suggestion)}.`;
+  return [`${ready} ${waiting} ${offer} Reply "next" to scan it, or "file" to sign and file everything.`];
+}
+
+export function everyAreaHere(release: string, waiting: number, reports: number): string {
+  return `Every area of v${release} is done in this checkout. Reply "file" to sign ${signList(waiting, reports)}.`;
+}
+
+export function signRequest(input: { rounds: number; link: string; unfiled: number; filed: number }): string[] {
+  const { rounds, link, unfiled, filed } = input;
+  const head =
+    unfiled > 0
+      ? `${plural(rounds, "round")} ${rounds === 1 ? "is" : "are"} ready to sign, with ${plural(unfiled, "report")} to file.`
+      : `${plural(rounds, "round")} ${rounds === 1 ? "is" : "are"} ready to sign.`;
+  const reply =
+    unfiled > 0
+      ?
+        `2. Reply "signed" and I'll file ${unfiled === 1 ? "the report" : "the reports"}: file each advisory as a private report on GitHub.`
+      : filed > 0
+        ? `2. Reply "signed" and I'll add the attestation ${rounds === 1 ? "id" : "ids"} to the filed ${filed === 1 ? "report" : "reports"}.`
+        : `2. Reply "signed" when you're done.`;
+  return [head, "", `1. Open this link and sign ${rounds === 1 ? "it" : "each round"} in Gleam: ${link}`, reply];
+}
+
+export function nextOffer(input: {
+  signedRounds: number;
+  pointsAtomic: string;
+  release: string;
+  nextRound: number;
+  nextAmountAtomic: string;
+  suggestion: Suggestion | undefined;
+}): string[] {
+  const earned = `Signed: ${plural(input.signedRounds, "round")} earned ${pointsText(input.pointsAtomic)}.`;
+  if (input.suggestion === undefined) {
+    return [`${earned} This wallet has scanned every area of v${input.release}; the next release opens new rounds.`];
+  }
+  return [`${earned} ${rewardClause(input.nextRound, input.nextAmountAtomic)}, and ${coverageClause(input.suggestion)}. Reply "next" to scan it.`];
+}
+
+export function attestLink(deps: Deps, payloads: readonly string[]): string {
+  return `${deps.siteUrl.replace(/\/*$/, "/")}attest.html#${payloads.join(".")}`;
+}

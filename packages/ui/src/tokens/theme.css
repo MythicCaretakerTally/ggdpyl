@@ -1,0 +1,1375 @@
+/* 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh */
+@import "tailwindcss";
+
+/*
+ * Tailwind v4's automatic source detection walks from the Vite project
+ * root (apps/extension), so it never reaches sibling workspace package
+ * packages/ui on its own — only files this CSS entry's own directory
+ * happens to be an ancestor of get scanned implicitly. Utility classes
+ * used exclusively inside packages/ui/src (e.g. button.tsx's
+ * `text-background`, `hover:brightness-115`) were silently never
+ * generated as a result — this makes the whole package an explicit
+ * source root regardless of which app imports this file.
+ */
+@source "../../src";
+
+/*
+ * Bundled so addresses render in a mono that keeps l/I/1 and O/0 apart;
+ * the system fallbacks don't all do that.
+ */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/jetbrains-mono-var-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/*
+ * Gleam design tokens — sourced from the sibling ao-wallet repo's
+ * brand/identity.md, brand/guidelines.md and screens/shared.css (the
+ * mockups' own token sheet). Defined once here as Tailwind 4's native
+ * `@theme` block (no config file, no runtime style injection —
+ * MV3-CSP-safe) plus a handful of custom properties Tailwind's `@theme`
+ * can't express directly (the five discrete beam-segment colors as a
+ * single referenceable group, dark-mode overrides). Every screen layer
+ * consumes these via Tailwind utilities/arbitrary values referencing the
+ * theme tokens below, or `packages/ui/src/primitives/**` components —
+ * never a hardcoded hex literal repeating a value already named here.
+ */
+@theme {
+  /* ---- Foundation (light) ---- */
+  --color-canvas: #f5f5f5;
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-mist: #f5f5f5;
+  /* A row or control under the pointer or a finger. Mist, except in silica. */
+  --color-hover: var(--color-mist);
+  --color-line: #e5e5e5;
+  --color-foreground: #111111;
+  /* The primary button's fill; in dark mode a step below the foreground so it is not the brightest thing on screen. */
+  --color-primary-fill: #111111;
+  /* A disabled primary button. Light is the fill at 30% with white text, so it reads as waiting, not broken. Dark is a quiet fill, since a faded light button reads as muddy grey. */
+  --color-primary-disabled: #b8b8b8;
+  --color-primary-disabled-text: #ffffff;
+  --color-muted: #737373;
+  --color-faint: #a3a3a3;
+
+  /* Shimmer loading-state base — a touch darker than --color-mist so a placeholder still reads against a white background. */
+  --color-shimmer-base: #f0f0f0;
+
+  /*
+   * The single warning-red accent, per guidelines.md Part 3: reserved
+   * for the Irreversible/high-exposure risk tier only — never a status
+   * default, never decorative. Named distinctly from the beam-red
+   * segment below so a consumer can never reach for "the beam color
+   * that happens to be red" when they mean this semantic warning token,
+   * or vice versa — they are the same hex by brand accident, not by
+   * shared meaning.
+   */
+  --color-warning: #ff1717;
+  /* Behind white text, e.g. the destructive button; #ff1717 gives white only 3.9:1. */
+  --color-warning-fill: #c93a3f;
+  --color-warning-surface: #fff5f5;
+  --color-warning-border: #ffd6d6;
+
+  /* Caution: a notice worth reading that is not a danger, e.g. a first-time recipient. */
+  --color-caution: #c2410c;
+  --color-caution-surface: #fff7ed;
+
+  /* ---- Gleam beam — identity only, never a warning/status signal ---- */
+  --color-beam-red: #ff1717;
+  --color-beam-purple: #8b12ff;
+  --color-beam-sky: #73c9e8;
+  --color-beam-yellow: #ffe45c;
+  --color-beam-green: #28f02d;
+
+  /*
+   * Gleam Points ink — the site's Points pages (apps/site/shared/program.css) sit
+   * on this, and the Points screen's standing card matches them. The same
+   * in both themes: ink is the program's surface, not a neutral.
+   */
+  --color-ink: #0a0a0a;
+  --color-ink-line: #262626;
+  --color-on-ink: #ffffff;
+  --color-on-ink-muted: #a3a3a3;
+
+  /* Positive/confirmed-amount accent (tokens-activity.html's `.amount.positive`) — distinct from both warning and beam, a plain semantic green with no identity meaning. */
+  --color-positive: #16a34a;
+
+  /*
+   * Negative/decline accent — the loss-side counterpart to `--color-positive`
+   * above, for the portfolio chart's %-change badge/line/area
+   * (`PortfolioChart.tsx`). Deliberately distinct from `--color-warning`
+   * (Irreversible/high-exposure risk tier only) and from `--color-beam-red`
+   * (identity-only, never a status signal) — this is a plain semantic red
+   * with no identity or risk-tier meaning, matching `--color-positive`'s own
+   * "no identity meaning" framing exactly.
+   */
+  --color-negative: #dc2626;
+
+  /* The portfolio chart's line and area. Light colours it by direction; dark keeps it neutral. Fill values are opacities at the top and bottom of the area. */
+  --color-chart-up: var(--color-positive);
+  --color-chart-down: var(--color-negative);
+  --chart-fill-top: 0.12;
+  --chart-fill-end: 0.11;
+  /* The price line's gain and loss colour, for the portfolio and token charts; the %-change keeps the full-strength pair. */
+  --color-chart-line-up: var(--color-positive);
+  --color-chart-line-down: var(--color-negative);
+
+  /* ---- Typography ---- */
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Type scale — brand/guidelines.md Part 2 hierarchy table, collapsed to the sizes the 380px popup frame actually uses (Display/H1 are marketing-only, not part of this extension's UI). */
+  --text-caption: 0.6875rem; /* 11px */
+  --text-caption--line-height: 1.4;
+  --text-label: 0.75rem; /* 12px */
+  --text-label--line-height: 1.4;
+  --text-body: 0.875rem; /* 14px */
+  --text-body--line-height: 1.5;
+  --text-h3: 1.125rem; /* 18px */
+  --text-h3--line-height: 1.3;
+  --text-h2: 1.5rem; /* 24px */
+  --text-h2--line-height: 1.25;
+  /* Glyph letters in small avatars and token marks. */
+  --text-micro: 0.625rem; /* 10px */
+  /* Amounts and balances, the screen's one large figure. No line height, as with a raw size. */
+  --text-display-sm: 1.75rem; /* 28px */
+  --text-display: 2.25rem; /* 36px */
+  --text-display-lg: 2.5rem; /* 40px */
+
+  /* ---- Spacing scale — the values repeated across shared.css/screens (padding, gaps) ---- */
+  --spacing-3xs: 0.125rem; /* 2px */
+  --spacing-2xs: 0.25rem; /* 4px */
+  --spacing-xs: 0.375rem; /* 6px */
+  --spacing-sm: 0.625rem; /* 10px */
+  --spacing-md: 0.875rem; /* 14px */
+  --spacing-lg: 1.25rem; /* 20px */
+  --spacing-xl: 1.75rem; /* 28px */
+  --spacing-2xl: 2.5rem; /* 40px */
+
+  /* ---- Radii — shared.css's .frame/.primary-btn/.dropzone/.list-card values ---- */
+  --radius-xs: 0.4375rem; /* 7px, icon-btn/eye-toggle scale */
+  --radius-sm: 0.5rem; /* 8px, frame */
+  --radius-md: 0.5625rem; /* 9px, inputs/icon-btn */
+  --radius-lg: 0.625rem; /* 10px, primary button */
+  --radius-xl: 0.75rem; /* 12px, dropzone/cards */
+}
+
+/*
+ * Dark mode — brand/guidelines.md Part 2 "Dark Mode" table. Theme is an
+ * explicit user preference chosen from a settings screen, not inherited
+ * from the OS/browser — light (the `@theme` block above, unwrapped) is
+ * the default for every fresh install regardless of OS theme. Dark only
+ * applies once `data-theme="dark"` is present on an ancestor element,
+ * mirroring this file's own `[data-layout="popup"]` attribute-selector
+ * mechanic below rather than introducing a second pattern. Setting that
+ * attribute from the stored preference (read before first paint, to
+ * avoid a flash) is a later layer's concern — this file only owns the
+ * selector the attribute drives once present.
+ *
+ * Plain custom-property overrides, NOT a second `@theme` block: `@theme`
+ * is a build-time token registry, not a runtime-scoped rule — Tailwind
+ * merges every `@theme` block into one flat `:root` regardless of the
+ * selector it's nested under, so a `[data-theme="dark"] { @theme {...} }`
+ * block silently overwrites the light block's same-named tokens
+ * unconditionally instead of scoping them to the attribute. Redeclaring
+ * the custom properties directly here, under the plain attribute
+ * selector, is what actually makes them apply only when `data-theme`
+ * is present.
+ *
+ * Dark mode has its own rules, not inverted light values:
+ * - Elevation is lightness. Background is the lowest level, surface one
+ *   step up (the token sheet), mist the next (tiles, chips, plates) and
+ *   line the highest (hover on a mist tile). Borders stay rare.
+ * - Dark grey, not near-black, and off-white text (about 13:1): pure
+ *   white on black blooms in a dark room.
+ * - Text has four steps: foreground, muted, faint, then disabled.
+ * - No colour fill larger than a figure. The chart is neutral; the
+ *   %-change alone says which way it went.
+ * - The beam, gains and losses have their own dark set: the same hues,
+ *   less saturated, so they sit on the dark instead of burning through it. Beam-purple is not
+ *   text-safe here.
+ */
+[data-theme="dark"] {
+  --color-canvas: #141417;
+  --color-background: #141417;
+  --color-surface: #1c1c1f;
+  --color-mist: #25252a;
+  /* Restated so it resolves against dark's mist where the theme is set below the root. */
+  --color-hover: var(--color-mist);
+  --color-line: #303036;
+  --color-foreground: #dcdce1;
+  --color-primary-fill: #d4d4d8;
+  --color-primary-disabled: #25252a;
+  --color-primary-disabled-text: #75757d;
+  --color-muted: #a0a0a8;
+  --color-faint: #75757d;
+
+  --color-shimmer-base: #25252a;
+
+  --color-beam-red: #d9575b;
+  --color-beam-purple: #9a68c8;
+  --color-beam-sky: #66aed0;
+  --color-beam-yellow: #d6bb5c;
+  --color-beam-green: #55b866;
+
+  --color-chart-up: var(--color-foreground);
+  --color-chart-down: var(--color-foreground);
+  /* A white veil over this much area outshines the tiles; at 5% the top of the fill sits at surface level. */
+  --chart-fill-top: 0.05;
+  --chart-fill-end: 0;
+
+  --color-warning: #f87171;
+  --color-warning-fill: #c93a3f;
+  --color-warning-surface: #2a1515;
+  --color-warning-border: #4a2020;
+  --color-positive: #5cc98d;
+  --color-negative: #f08f8a;
+  --color-caution: #fb923c;
+  --color-caution-surface: #2a1c0f;
+}
+
+/*
+ * Silica — a light theme of frosted glass under a soft sky. It takes
+ * dark's layered layout (the `layered:` variant below). The background is
+ * the sky's base, so it stays a plain colour anywhere the sky isn't drawn
+ * (approvals, the passkey window). Surface stays opaque: menus and dialogs
+ * sit on content, where translucent white would not read.
+ * - Muted, gains and losses hold 4.5:1 on the darkest part of every sky.
+ * - The beam is the light set with less glare.
+ */
+[data-theme="silica"] {
+  --color-canvas: #e9eef5;
+  --color-background: #f3f6fa;
+  --color-surface: #ffffff;
+  --color-mist: #e8edf4;
+  /* On the sky a hover brightens. White surfaces, where white can't show, take a slate wash instead (below). */
+  --color-hover: rgba(255, 255, 255, 0.6);
+  --color-line: #d9e1eb;
+  --color-foreground: #0f172a;
+  --color-primary-fill: #0f172a;
+  --color-primary-disabled: var(--color-mist);
+  --color-primary-disabled-text: var(--color-faint);
+  --color-muted: #52607a;
+  --color-faint: #6b7990;
+
+  --color-shimmer-base: #e6ecf3;
+
+  --color-beam-red: #f2706f;
+  --color-beam-purple: #b57bee;
+  --color-beam-sky: #62bcea;
+  --color-beam-yellow: #efcb45;
+  --color-beam-green: #41cc80;
+
+  --color-chart-up: var(--color-foreground);
+  --color-chart-down: var(--color-foreground);
+  --color-chart-line-up: #10a574;
+  --color-chart-line-down: #e0605c;
+
+  --color-warning: #c4271f;
+  --color-warning-fill: #c93a3f;
+  --color-warning-surface: #fdeeee;
+  --color-warning-border: #f6cfcf;
+  --color-positive: #046a44;
+  --color-negative: #b52424;
+  --color-caution: #b03a08;
+  --color-caution-surface: #fdf1e3;
+}
+
+/*
+ * Chrome sizes the extension popup window to its content's natural
+ * width/height, not to a viewport — with no explicit frame, `min-h-full`
+ * on the app root resolves against a box that has already shrunk to fit,
+ * collapsing the popup to a narrow sliver. `[data-layout="popup"]` fixes
+ * the 400px frame the type scale above is tuned for (see theme.css's type
+ * scale comment); the side panel and the approval window size to the
+ * browser-provided panel / window instead.
+ *
+ * 600px is Chrome's own action-popup rendering ceiling, not a value
+ * chosen here — a taller `min-height` doesn't grow the popup window
+ * beyond what Chrome allows, it only pushes content into an internal
+ * scrollbar (confirmed against a real build at 780px). No CSS or
+ * manifest setting raises that ceiling.
+ */
+html:has([data-layout="popup"]),
+body:has([data-layout="popup"]) {
+  width: 400px;
+}
+
+/*
+ * The home list docks exactly where the page ends, so a fling meets the
+ * end of the document; macOS's rubber band would then bounce the whole
+ * page, the sticky top bar with it.
+ */
+html:has([data-layout="popup"]),
+html:has([data-layout="sidepanel"]) {
+  overscroll-behavior: none;
+}
+
+[data-layout="popup"] {
+  width: 400px;
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * A min-height alone leaves the frame's height indefinite, so a screen's
+ * `min-h-full` would resolve to its content height and `mt-auto` footers
+ * would sit mid-popup. Growing the one screen element fills the 600px.
+ */
+[data-layout="popup"] > * {
+  flex-grow: 1;
+}
+
+/*
+ * Side panel and phone widths run from ~320px up to a wide window.
+ * Capping the screen column and centring it keeps rows readable instead
+ * of stretching edge to edge; the popup is 400px, under the cap, so it
+ * is unaffected. `--content-max` is also read by the docked token list,
+ * which is `position: fixed` and so can't inherit the column's width.
+ * The document stays the scroll container (MainScreenView reads
+ * `window.scrollY`), so none of these frames set an overflow.
+ */
+:root {
+  --content-max: 30rem;
+  --inset-top: 0px;
+}
+
+/*
+ * Neither html nor body has a height, so the root's `min-h-full` resolves
+ * to nothing; filling the viewport here is what lets a screen's `mt-auto`
+ * footer reach the bottom of the panel.
+ */
+[data-layout="sidepanel"],
+[data-layout="phone"] {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+[data-layout="sidepanel"] > *,
+[data-layout="phone"] > * {
+  flex-grow: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+/*
+ * `phone:` styles a utility only inside the phone layout, so a screen
+ * shared with the popup and side panel can tighten or loosen itself for a
+ * touch screen without a second component. Zero specificity, like every
+ * utility, and generated after the plain ones so it wins.
+ */
+@custom-variant phone (&:where([data-layout="phone"], [data-layout="phone"] *));
+
+/* `dark:` styles a utility only under `data-theme="dark"`, for the few dark rules a token can't carry (layout, not colour). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* `layered:` is the layout dark and silica share: the token sheet, underlined section tabs, tile actions and the neutral chart. */
+@custom-variant layered (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="silica"], [data-theme="silica"] *));
+
+/* `silica:` is for the silica-only touches a token or a `.gleam-*` class can't carry. */
+@custom-variant silica (&:where([data-theme="silica"], [data-theme="silica"] *));
+
+/*
+ * The shell must set `viewport-fit=cover` for `env(safe-area-inset-*)` to
+ * be non-zero, and `interactive-widget=resizes-content` so the keyboard
+ * shrinks the layout viewport: `dvh` then follows it, which keeps
+ * `mt-auto` footers above the keyboard. `scroll-padding-bottom` leaves
+ * room under a focused input when it scrolls into view.
+ *
+ * The insets are read through `--safe-*` so a browser preview, which
+ * can't emulate `env()`, can stand in iPhone values. Nothing sets them in
+ * a shipped build, so they are the device's own.
+ *
+ * `--gutter` is the one horizontal inset every phone screen shares, and
+ * the type scale steps up a notch: the sizes above are tuned for a 400px
+ * popup read at arm's length, and look small on a phone held closer.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+[data-layout="phone"] {
+  --inset-top: var(--safe-top);
+  --gutter: 1.25rem;
+  --text-caption: 0.75rem; /* 12px */
+  --text-label: 0.8125rem; /* 13px */
+  --text-body: 0.9375rem; /* 15px */
+  padding-top: var(--safe-top);
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * A native-feeling shell: no pinch zoom (the viewport meta says so too,
+ * but Android's WebView only honours the touch-action), no rubber band
+ * that reveals a different colour behind the page, and no text selection.
+ * Selection is off for the whole tree, not per element: on iOS a press on
+ * one figure extends the selection across its neighbours, the chart
+ * included. Addresses are copied with their copy buttons. Fields keep
+ * selection, since WebKit won't take typing in a field that has it off.
+ */
+html:has([data-layout="phone"]) {
+  scroll-padding-bottom: calc(6.5rem + var(--safe-bottom));
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+  background: var(--color-background);
+}
+
+[data-layout="phone"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-layout="phone"] :is(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/*
+ * iOS zooms the page on focusing a field set under 16px. The headline
+ * amount field is already larger, so the `text-h*` and `text-display*`
+ * sizes are left alone.
+ */
+[data-layout="phone"] :is(input, select, textarea):not([class*="text-h"], [class*="text-display"]) {
+  font-size: 16px;
+}
+
+/*
+ * `phone:hit-target` grows a small control's tap area to 44px (the smallest
+ * iOS and Android guidelines allow) without changing how it looks: a
+ * transparent box centred on the control, never smaller than the control.
+ * It is opt-in, for icon-sized controls: on a text link inside a sentence
+ * it would steal taps from the words around it.
+ */
+@utility hit-target {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Fields are sized for real rather than padded out: a short one is hard to hit. */
+[data-layout="phone"] :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"]), select) {
+  min-height: 2.75rem;
+}
+
+/*
+ * A screen's primary action, pinned above the bottom inset (and above the
+ * keyboard, which shrinks the viewport) while the content scrolls behind
+ * it. Where the content is short the footer simply sits at the bottom of
+ * the screen. It bleeds out to the gutters so content never shows beside
+ * it, and the negative bottom margin cancels the layout's own inset
+ * padding so it sits in the same place pinned or not. The screen column
+ * it sits in must have no bottom padding of its own.
+ *
+ * `gleam-footer-flow` is for an irreversible action: the footer follows
+ * the content instead of pinning, so the warning above it can never be
+ * scrolled out of view while the button is on screen.
+ *
+ * In the components layer so a utility on the footer (`mt-8`, `pt-6`)
+ * still wins, unlike the unlayered rules above that deliberately don't.
+ */
+@layer components {
+  [data-layout="phone"] .gleam-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    align-self: stretch;
+    width: auto;
+    margin-top: auto;
+    margin-inline: calc(var(--gutter) * -1);
+    margin-bottom: calc(var(--safe-bottom) * -1);
+    padding: 0.75rem var(--gutter) calc(0.75rem + var(--safe-bottom));
+    background: var(--color-background);
+  }
+
+  [data-layout="phone"] .gleam-footer.gleam-footer-flow {
+    position: static;
+    margin-inline: 0;
+    margin-bottom: 0;
+    padding: 0.75rem 0;
+  }
+}
+
+/*
+ * Sticky headers pin below the status bar; this scrim hides content
+ * scrolling up behind the inset.
+ */
+[data-layout="phone"]::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--safe-top);
+  background: var(--color-background);
+  z-index: 40;
+}
+
+/*
+ * Tailwind Preflight resets `button { cursor: default }` (matching the
+ * plain browser default), which left every button-based control in the
+ * extension showing no pointer cursor on hover — the only elements that
+ * got one were the handful of divs that manually added `cursor-pointer`
+ * (card.tsx, TokenRow.tsx, ActivityRow.tsx). Restoring the pointer here,
+ * once, for every actually-clickable element covers those plus every
+ * button/link/select site-wide without hunting down each call site.
+ */
+button:not(:disabled),
+a,
+select,
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+/*
+ * The Gleam beam divider — the brand's signature identity element
+ * (shared.css's `.beam-divider`), kept here as a plain CSS class rather
+ * than a Tailwind utility since it's a fixed five-stop gradient, not a
+ * themeable scale value. Exposed for `primitives/beam.tsx` to apply;
+ * never to be reached for directly by screen code as a bespoke gradient.
+ */
+.gleam-beam-divider {
+  height: 3px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    to right,
+    var(--color-beam-red) 0% 20%,
+    var(--color-beam-purple) 20% 40%,
+    var(--color-beam-sky) 40% 60%,
+    var(--color-beam-yellow) 60% 80%,
+    var(--color-beam-green) 80% 100%
+  );
+}
+
+/*
+ * A one-time reveal of the beam from left to right, for moments that
+ * arrive (the Founding gate, its unlock). Reduced motion shows the
+ * finished beam.
+ */
+@keyframes gleam-beam-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.gleam-beam-sweep {
+  animation: gleam-beam-draw 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-beam-sweep {
+    animation: none;
+  }
+}
+
+/*
+ * The Founding gate's converging lines: five beam lines rising toward the
+ * beam mark, fading out before the form. Pulses run up them while locked.
+ * On unlock (`data-lit`) they light and reach further, so the colour
+ * arrives with access.
+ */
+@property --gleam-gate-reach {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 70%;
+}
+
+.gleam-gate-lines {
+  --gleam-gate-reach: 70%;
+  mask-image: linear-gradient(
+    to top,
+    #000 0,
+    #000 calc(var(--gleam-gate-reach) - 45%),
+    transparent var(--gleam-gate-reach)
+  );
+  transition: --gleam-gate-reach 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gleam-gate-line {
+  opacity: 0.22;
+  transition: opacity 0.8s;
+}
+
+.gleam-gate-line-pulse {
+  stroke-dasharray: 34 2000;
+  stroke-dashoffset: 34;
+  animation: gleam-gate-rise 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+
+@keyframes gleam-gate-rise {
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+.gleam-gate-lines[data-lit] {
+  --gleam-gate-reach: 100%;
+}
+
+.gleam-gate-lines[data-lit] .gleam-gate-line {
+  opacity: 0.85;
+}
+
+.gleam-gate-lines[data-lit] .gleam-gate-line-pulse {
+  animation: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-gate-line-pulse {
+    animation: none;
+    opacity: 0;
+  }
+  .gleam-gate-lines,
+  .gleam-gate-line {
+    transition: none;
+  }
+}
+
+/*
+ * The Founding gate's GLEAM link: a beam underline drawn in after the mark,
+ * and a +1 rising off the word each time a point lands.
+ */
+.gleam-earning-word {
+  position: relative;
+  display: inline-block;
+}
+
+.gleam-earning-word::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -3px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(
+    to right,
+    var(--color-beam-red) 0% 20%,
+    var(--color-beam-purple) 20% 40%,
+    var(--color-beam-sky) 40% 60%,
+    var(--color-beam-yellow) 60% 80%,
+    var(--color-beam-green) 80% 100%
+  );
+  animation: gleam-beam-draw 0.9s 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    height 0.2s,
+    bottom 0.2s;
+}
+
+.gleam-earning-word:hover::after {
+  height: 3px;
+  bottom: -4px;
+}
+
+.gleam-earning-word[data-punch="a"] {
+  animation: gleam-earning-punch-a 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gleam-earning-word[data-punch="b"] {
+  animation: gleam-earning-punch-b 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes gleam-earning-punch-a {
+  40% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes gleam-earning-punch-b {
+  40% {
+    transform: scale(1.08);
+  }
+}
+
+.gleam-earning-tick {
+  position: absolute;
+  left: 100%;
+  top: -2px;
+  margin-left: 3px;
+  font: 700 11px/1 var(--font-mono);
+  pointer-events: none;
+  animation: gleam-earning-rise 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gleam-earning-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  20%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-earning-word,
+  .gleam-earning-word::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+/*
+ * A pending activity row's beam segment, crossing its track from off the
+ * left edge to off the right. The segment is 2/5 of the track, so 250% of
+ * its own width clears the far edge.
+ */
+@keyframes gleam-pending-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/*
+ * Shimmer sweep keyframe — slides the gradient's 200%-wide background
+ * across the element's own box by animating `background-position` alone
+ * (never `background`/`transform`), so the moving highlight stays a
+ * single compositor-friendly property.
+ */
+@keyframes gleam-shimmer-sweep {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/*
+ * The Gleam shimmer — the loading-state replacement for the flat grey
+ * `animate-pulse bg-line` treatment, kept here as a plain CSS class
+ * rather than a Tailwind utility for the same reason as
+ * `.gleam-beam-divider` above: this is a fixed 5-stop gradient sweep,
+ * not a themeable scale value. `--color-shimmer-base` is its own token
+ * (light: #f0f0f0, dark: #1c1c1c) rather than reusing `--color-mist`
+ * (#f5f5f5): `--color-mist` is also the rows' hover fill, and a
+ * placeholder needs to sit visibly darker than white so its shape reads
+ * on its own, without row borders to outline it. Color only ever appears in the moving highlight band via
+ * `color-mix` against that base — the base itself must never read as
+ * flat beam-sky or beam-purple. The highlight band is kept narrow (a
+ * tight 49–51% cluster) with low color-mix percentages (7–9%) so the
+ * sweep reads as a thin, mostly-white line of light crossing the
+ * element, not a broad or saturated colored wash.
+ *
+ * `prefers-reduced-motion` is handled directly inside this class,
+ * instead of relying on a consumer's `motion-reduce:` Tailwind variant
+ * to override `animation` on a plain (non-utility) class — Tailwind's
+ * variant system generates utilities that target Tailwind-authored
+ * classes, not arbitrary custom CSS, so composing `motion-reduce:
+ * animate-none` alongside `.gleam-shimmer` cannot reliably win the
+ * cascade. Reduced motion gets a static near-white fill instead, never
+ * a frozen mid-gradient frame.
+ */
+.gleam-shimmer {
+  background: linear-gradient(
+    110deg,
+    var(--color-shimmer-base) 44%,
+    color-mix(in srgb, var(--color-beam-sky) 9%, white) 49%,
+    color-mix(in srgb, var(--color-beam-purple) 9%, white) 50%,
+    color-mix(in srgb, var(--color-beam-sky) 7%, white) 51%,
+    var(--color-shimmer-base) 56%
+  );
+  background-size: 200% 100%;
+  animation: gleam-shimmer-sweep 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-shimmer {
+    animation: none;
+    background: var(--color-shimmer-base);
+  }
+}
+
+/*
+ * Dark-mode shimmer — redeclares `.gleam-shimmer`'s background under the
+ * same `[data-theme="dark"]` attribute mechanic used for every other
+ * dark override in this file (see the block above for why this is a
+ * plain override, not a nested `@theme`). The light gradient's `white`
+ * mix targets are swapped for `--color-line`, one step above the
+ * shimmer base, so the sky/purple
+ * tints read as a subtle lightening of the dark canvas rather than the
+ * light gradient's pale highlight pasted unchanged onto a dark surface.
+ */
+[data-theme="dark"] .gleam-shimmer {
+  background: linear-gradient(
+    110deg,
+    var(--color-shimmer-base) 44%,
+    color-mix(in srgb, var(--color-beam-sky) 9%, var(--color-line)) 49%,
+    color-mix(in srgb, var(--color-beam-purple) 9%, var(--color-line)) 50%,
+    color-mix(in srgb, var(--color-beam-sky) 7%, var(--color-line)) 51%,
+    var(--color-shimmer-base) 56%
+  );
+}
+
+/*
+ * Not re-declared here: the reduced-motion override above already falls
+ * back to `background: var(--color-shimmer-base)`, which resolves to
+ * this theme's own dark value (#1c1c1c) automatically since it's the
+ * same custom property, not a hardcoded light-mode literal.
+ */
+
+/*
+ * The top loading bar: a soft window of light travelling along a full-width
+ * beam, so each colour sits where it does on the home beam and the theme's
+ * own beam set (light, dark, silica) carries over. Reduced motion shows the
+ * whole beam, dimmed.
+ */
+@keyframes gleam-loading-sweep {
+  from {
+    -webkit-mask-position: -70% 0;
+    mask-position: -70% 0;
+  }
+  to {
+    -webkit-mask-position: 170% 0;
+    mask-position: 170% 0;
+  }
+}
+
+.gleam-loading-sweep {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 35%, #000 65%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 35%, #000 65%, transparent);
+  -webkit-mask-size: 40% 100%;
+  mask-size: 40% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: gleam-loading-sweep 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-loading-sweep {
+    -webkit-mask-image: none;
+    mask-image: none;
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/*
+ * The QR as a cut crystal: its corners are dog-eared into facets, and a
+ * lit hairline traces the cut edge with a faint lift beneath it. The QR's
+ * quiet zone is wide enough that the cuts never reach a module. Dark keeps
+ * the cut with a dimmer edge, so the white plate doesn't glare.
+ */
+.gleam-crystal-cut {
+  filter: drop-shadow(0 -0.5px 0 rgba(255, 255, 255, 0.9)) drop-shadow(0 1px 1px rgba(38, 35, 30, 0.1))
+    drop-shadow(0 6px 14px rgba(38, 35, 30, 0.06));
+}
+
+[data-theme="dark"] .gleam-crystal-cut {
+  filter: drop-shadow(0 0 0.5px rgba(255, 255, 255, 0.25)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+}
+
+.gleam-crystal-cut > * {
+  --cut: 14px;
+  clip-path: polygon(
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut)),
+    0 var(--cut)
+  );
+}
+
+/* A tap that saves something: the icon swells once and settles. */
+@keyframes gleam-star-pop {
+  40% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.gleam-star-pop {
+  animation: gleam-star-pop 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-star-pop {
+    animation: none;
+  }
+}
+
+/*
+ * A restored value renders at full strength; when the live read replaces it,
+ * it settles once. One short dip, never a loop.
+ */
+@keyframes gleam-fresh {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.gleam-fresh {
+  animation: gleam-fresh 450ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-fresh {
+    animation: none;
+  }
+}
+
+/*
+ * Empty portfolio-chart shimmer — `PortfolioChart`'s zero-balance state
+ * draws its beam-gradient polyline at rest (~13% opacity, see the
+ * component), then overlays this second identical-path, identical-
+ * gradient polyline as a brighter short segment that travels the line's
+ * length, echoing `.gleam-shimmer`'s "thin moving highlight" language for
+ * a stroked path instead of a filled box. Reusing the same
+ * `url(#portfolio-chart-empty-gradient)` stroke (rather than a flat
+ * white one) keeps the highlight theme-safe with no light/dark
+ * override needed here. `pathLength={100}` on the SVG element normalizes
+ * the path to 100 user units regardless of its actual geometry, so a
+ * fixed dasharray/dashoffset pair here always reads as "a short segment,
+ * sweeping the whole line" no matter how the wave points change.
+ * Animates `stroke-dashoffset` alone (a paint-only property for a
+ * non-scaling stroke) rather than `background-position`, since this is
+ * stroked SVG geometry, not a CSS background.
+ */
+.gleam-chart-empty-shimmer {
+  opacity: 0.3;
+  stroke-dasharray: 18 82;
+  stroke-dashoffset: 100;
+  animation: gleam-chart-empty-shimmer-sweep 2.8s ease-in-out infinite;
+}
+
+@keyframes gleam-chart-empty-shimmer-sweep {
+  from {
+    stroke-dashoffset: 118;
+  }
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-chart-empty-shimmer {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* The wallet switcher's open card: its address settles in as the cards under it slide down to make room. */
+@keyframes gleam-card-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.gleam-card-open {
+  animation: gleam-card-open 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-card-open {
+    animation: none;
+  }
+}
+
+/*
+ * Main-screen tokens/activity dock-in — once that section detaches from
+ * document flow to float fixed at the top (see MainScreenView.tsx's
+ * scroll-docking effect), it plays this one-shot slide from its last
+ * in-flow position down to `translateY(0)`. `--dock-offset` is set inline
+ * per-render to the measured distance, so the same keyframe animates a
+ * different distance without needing a new declaration each time.
+ * Transform-only (never `top`) so the browser can composite the slide
+ * instead of running layout on every frame — `top`/height-based
+ * animations on this same screen were the source of visible jank this
+ * was built to avoid.
+ */
+@keyframes gleam-dock-in {
+  from {
+    transform: translateY(var(--dock-offset, 0px));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* A long, soft settle (ease-out quint): it leaves at the speed of the scroll that set it off and eases into place. */
+.gleam-dock-in {
+  animation: gleam-dock-in var(--dock-duration, 320ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * The tab bar's blur would be redrawn on every frame of a slide, which is
+ * what makes one stutter on a phone. Nothing scrolls under the bar while
+ * the sheet moves, so it goes without until the sheet settles.
+ */
+@keyframes gleam-unblur {
+  from,
+  to {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.gleam-dock-in .gleam-frost-bar {
+  animation: gleam-unblur var(--dock-duration, 320ms);
+}
+
+[data-sliding] .gleam-frost-bar {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam-dock-in,
+  .gleam-dock-in .gleam-frost-bar {
+    animation: none;
+  }
+}
+
+/*
+ * A bottom sheet (vaul) rises in 300ms and drops away in 220ms; vaul's own
+ * 500ms both ways lingers. `forwards` holds it off screen until Radix
+ * unmounts it on `animationend`. A drag keeps vaul's own release timing.
+ */
+[data-vaul-drawer][data-state="open"],
+[data-vaul-overlay][data-state="open"] {
+  animation-duration: 300ms;
+}
+
+[data-vaul-drawer][data-state="closed"],
+[data-vaul-overlay][data-state="closed"] {
+  animation-duration: 220ms;
+  animation-fill-mode: forwards;
+}
+
+/*
+ * Silica's materials: sky, frost and lens. These classes do nothing in
+ * light or dark.
+ *
+ * The sky is fixed behind every screen, under the root's own stacking
+ * context. Its sizes are in px from the top, so the wash sits behind the
+ * figure and chart and is gone by the foot of a tall side panel.
+ */
+.gleam-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 62% 250px at 94% 130px, rgba(205, 245, 226, 0.6), transparent),
+    radial-gradient(ellipse 70% 260px at 2% 360px, rgba(207, 229, 253, 0.6), transparent),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.7), transparent 420px);
+}
+
+/* The side panel and phone cap their direct children's width; the sky fills the window. */
+[data-layout] > .gleam-sky {
+  max-width: none;
+}
+
+/*
+ * Frost: translucent white, a lit top edge and a soft, wide shadow. It
+ * doesn't blur, because the sky behind it is already soft.
+ */
+[data-theme="silica"] {
+  --frost-fill: rgba(255, 255, 255, 0.68);
+  --frost-fill-hover: rgba(255, 255, 255, 0.92);
+  --frost-sheet: rgba(255, 255, 255, 0.74);
+  --frost-bar: transparent;
+  --frost-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(30, 50, 90, 0.04),
+    0 8px 20px -6px rgba(30, 50, 90, 0.08);
+}
+
+[data-theme="silica"] .gleam-frost {
+  border-radius: 18px;
+  border-color: transparent;
+  background: var(--frost-fill);
+  box-shadow: var(--frost-shadow);
+}
+
+/* A disabled action is thinner glass with no lift. */
+[data-theme="silica"] .gleam-frost:disabled {
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: none;
+}
+
+/* The token sheet: undocked, its lit top edge and soft shadow lift it off the sky. */
+[data-theme="silica"] .gleam-frost-sheet {
+  border-radius: 24px 24px 0 0;
+  background: var(--frost-sheet);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 -10px 30px -12px rgba(30, 50, 90, 0.1);
+}
+
+/* What you hold is a card; the sheet's other rows stay flat. */
+[data-theme="silica"] .gleam-token-card {
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 14px;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The selected one of a setting's few values is raised. */
+[data-theme="silica"] .gleam-frost-chip {
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(30, 50, 90, 0.05),
+    0 3px 8px -2px rgba(30, 50, 90, 0.09);
+}
+
+/* The home header's buttons: the circle is drawn inside the tap target, which is larger on a phone. */
+[data-theme="silica"] .gleam-frost-round {
+  position: relative;
+  isolation: isolate;
+  border-radius: 9999px;
+  background: none;
+  color: var(--color-foreground);
+}
+
+[data-theme="silica"] .gleam-frost-round::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--frost-fill);
+  box-shadow: var(--frost-shadow);
+}
+
+[data-theme="silica"] .gleam-round-buttons {
+  gap: 8px;
+}
+
+[data-layout="phone"][data-theme="silica"] .gleam-frost-round::before {
+  inset: 3px;
+}
+
+[data-layout="phone"][data-theme="silica"] .gleam-round-buttons {
+  gap: 2px;
+  margin-right: -3px;
+}
+
+/*
+ * A bar that content passes behind. At rest it shows the sky untouched,
+ * since a blur of something already soft changes nothing; content
+ * scrolling under it fogs.
+ */
+[data-theme="silica"] .gleam-frost-bar,
+[data-layout="phone"][data-theme="silica"] .gleam-footer:not(.gleam-footer-flow),
+[data-layout="phone"][data-theme="silica"]::before {
+  background: var(--frost-bar);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* Any other control with a shape (a card, an outlined button) is thin frost; its faint ring holds it on white. */
+[data-theme="silica"] .gleam-hover-frost:not(.gleam-frost) {
+  border-color: transparent;
+  background: var(--frost-fill) padding-box;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 7%, transparent);
+}
+
+[data-theme="silica"] .gleam-hover-frost:not(.gleam-frost):focus-visible {
+  border-color: var(--color-foreground);
+}
+
+@media (hover: hover) {
+  [data-theme="silica"] .gleam-hover-frost:not(.gleam-frost):hover:not(:disabled),
+  [data-theme="silica"] .gleam-frost:hover:not(:disabled) {
+    background: var(--frost-fill-hover);
+  }
+
+  [data-theme="silica"] .gleam-hover-frost:not(.gleam-frost):hover:not(:disabled) {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--color-foreground) 7%, transparent),
+      0 2px 8px -2px rgba(30, 50, 90, 0.1);
+  }
+
+  [data-theme="silica"] .gleam-frost-round:hover::before {
+    background: var(--frost-fill-hover);
+  }
+
+  [data-theme="silica"] button.gleam-token-card:hover {
+    background: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+  }
+
+  [data-theme="silica"] :is(button, a, label):hover .gleam-chevron {
+    color: var(--color-foreground);
+  }
+}
+
+[data-layout="phone"][data-theme="silica"] button.gleam-token-card:active {
+  background: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+}
+
+[data-theme="silica"] .gleam-chevron {
+  transition: color 150ms;
+}
+
+[data-theme="silica"] :is(.gleam-frost-sheet, .bg-surface) {
+  --color-hover: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+}
+
+/*
+ * The commit buttons, primary and destructive, are polished solids: a
+ * hairline of light inside the top edge and a faint sheen fading down.
+ * In a layer so a shadow utility on one button still wins.
+ */
+@layer components {
+  [data-theme="silica"] :is(.bg-primary-fill, .bg-warning-fill):not(:disabled, .gleam-tile) {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.1), transparent 55%);
+  }
+}
+
+/*
+ * The lens marks who: clear glass with a faint blue tint, a lit rim and a
+ * sheen under the text, the sky showing through. One you can change is a
+ * rounded card. A read-only one is set into the page: it lights and curves
+ * only its open edge and fades out where it continues.
+ */
+[data-theme="silica"] {
+  --lens-tint: rgba(70, 105, 175, 0.07);
+  --lens-sheen: rgba(255, 255, 255, 0.55);
+  --lens-sheen-low: rgba(255, 255, 255, 0.3);
+  --lens-solid: transparent;
+}
+
+[data-theme="silica"] :is(.gleam-lens, .gleam-lens-down, .gleam-lens-up) {
+  position: relative;
+  /* Glass catches light, so a hover brightens it rather than darkening into a second pane. */
+  --color-hover: rgba(255, 255, 255, 0.5);
+}
+
+[data-theme="silica"] .gleam-lens {
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, var(--lens-sheen), var(--lens-sheen-low) 75%),
+    linear-gradient(var(--lens-tint), var(--lens-tint)),
+    var(--lens-solid);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(30, 50, 90, 0.05),
+    0 1px 2px rgba(30, 50, 90, 0.06);
+}
+
+@media (hover: hover) {
+  [data-theme="silica"] button.gleam-lens:hover {
+    background-color: rgba(255, 255, 255, 0.4);
+  }
+}
+
+[data-theme="silica"] .gleam-lens-down {
+  border-radius: 16px 16px 0 0;
+  background:
+    linear-gradient(180deg, var(--lens-sheen), var(--lens-sheen-low) 55%, transparent),
+    linear-gradient(180deg, var(--lens-tint) 55%, transparent),
+    var(--lens-solid);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 -1px 2px rgba(30, 50, 90, 0.05);
+}
+
+[data-theme="silica"] .gleam-lens-up {
+  border-radius: 0 0 16px 16px;
+  background:
+    linear-gradient(0deg, var(--lens-sheen), var(--lens-sheen-low) 55%, transparent),
+    linear-gradient(0deg, var(--lens-tint) 55%, transparent),
+    var(--lens-solid);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 2px rgba(30, 50, 90, 0.05);
+}
+
+/* The screen's one large figure: heavy and set tight. Unlayered, so it wins over the figure's own utilities. */
+[data-theme="silica"] .gleam-figure {
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
+/* Pending activity is fogged, with an outlined icon, and clears once it settles. */
+[data-theme="silica"] .gleam-pending-row :is(.gleam-pending-ink, .gleam-pending-ink *) {
+  transition: color 300ms ease-out;
+}
+
+[data-theme="silica"] .gleam-pending-row[data-pending] :is(.gleam-pending-ink, .gleam-pending-ink *) {
+  color: var(--color-muted);
+}
+
+[data-theme="silica"] .gleam-pending-row[data-pending] .gleam-pending-icon {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-faint);
+}
+
+/* Solid where translucency isn't wanted or a bar can't blur. */
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme="silica"] {
+    --frost-fill: #fff;
+    --frost-sheet: #fff;
+    --frost-bar: var(--color-background);
+    --lens-solid: #fff;
+  }
+
+  [data-theme="silica"] .gleam-frost-sheet .gleam-frost-bar {
+    background: #fff;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-theme="silica"] {
+    --frost-bar: var(--color-background);
+  }
+
+  [data-theme="silica"] .gleam-frost-sheet {
+    background: #fff;
+  }
+
+  [data-theme="silica"] .gleam-frost-sheet .gleam-frost-bar {
+    background: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="silica"] .gleam-pending-row :is(.gleam-pending-ink, .gleam-pending-ink *) {
+    transition: none;
+  }
+}

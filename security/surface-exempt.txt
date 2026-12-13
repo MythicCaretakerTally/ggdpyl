@@ -1,0 +1,290 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# Files the key, signing and page-boundary entry points import that are
+# not on the security surface, each with the reason it stays off.
+# security/surface-closure.security.test.ts fails on a file in that
+# closure that is neither in surface.txt nor here.
+#
+# Format: <path> <reason>. A path ending in / covers the whole directory.
+
+packages/ui/src/primitives/ Layout and input primitives: they render what they are given and decide nothing.
+packages/ui/src/components/onboarding/ Onboarding visuals; the password and key steps are the tier 1 onboarding screens.
+packages/ui/src/components/security-phrase/ The security phrase picture; shown to the user, never trusted.
+apps/extension/src/adapters/badge.ts Badge and alarm adapters: no data crosses them.
+apps/extension/src/adapters/timer.ts Badge and alarm adapters: no data crosses them.
+apps/extension/src/site-pages.ts Opens Gleam site pages in a tab; takes no page input.
+apps/mobile/src/adapters/timer.ts Badge and alarm adapters: no data crosses them.
+packages/app/src/app-platform/context.tsx The AppPlatform port and its React context; the shells' implementations are listed.
+packages/app/src/app-platform/hardware.ts The AppPlatform port and its React context; the shells' implementations are listed.
+packages/app/src/app-platform/qr-scanner.ts The AppPlatform port and its React context; the shells' implementations are listed.
+packages/app/src/app-platform/types.ts The AppPlatform port and its React context; the shells' implementations are listed.
+packages/app/src/display-settings.ts Display preferences and share text.
+packages/app/src/points-share.ts Display preferences and share text.
+packages/app/src/relative-time.ts Words a timestamp as "5m ago"; reads nothing and decides nothing.
+packages/app/src/screens/activity/src/AddressRow.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/queryKeys.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/useActivity.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/useArFee.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/useBalances.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/useContacts.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/useOtherWallets.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/contacts/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/contacts/src/ContactsView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/useTokenPrices.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/useRangeChanges.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/useUndockPull.ts A home screen gesture; touches no data.
+packages/app/src/screens/backup/index.tsx Route entry; mounts backup/src, which is listed.
+packages/app/src/screens/onboarding/index.tsx Route entry; mounts onboarding/src, which is listed.
+packages/app/src/screens/points/src/JoinNote.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/formatPoints.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/usePoints.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/send/src/SendView.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/TokenInfoPanel.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/send/src/TokenPriceChart.tsx A screen outside the key, signing and approval paths.
+packages/app/src/token-price-history.ts Price chart reads: a bug shows a wrong number, it doesn't sign.
+packages/app/src/screens/send/src/useArTotalSupply.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/send/src/useLookalikeOf.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/send/src/useSendQuotes.ts A screen outside the key, signing and approval paths.
+packages/app/src/security-phrase-icon.ts Display preferences and share text.
+packages/app/src/token-visibility.ts Display preferences and share text.
+packages/app/src/dapps-shown.ts Display preferences and share text.
+packages/core/src/activity/index.ts Activity merge for display; the settle that writes the log is in reads.ts.
+packages/core/src/activity/merge.ts Activity merge for display; the settle that writes the log is in reads.ts.
+packages/core/src/ao/asset-scan.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/balance.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/collectibles.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/index.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/legacy-token.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/names.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/reference-offset.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/references.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/result.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/token-discovery.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/ao/token-state.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/arweave/balance.ts Balance, gateway and metadata reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/arweave/total-supply.ts Balance, gateway and metadata reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/arweave/client.ts Balance, gateway and metadata reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/arweave/gateway.ts Balance, gateway and metadata reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/arweave/token-metadata.ts Balance, gateway and metadata reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/index.ts A barrel: re-exports only.
+packages/core/src/models/activity.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/airgap.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/announcement.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/balance.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/collectible.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/reference.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/contact.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/display.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/index.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/points.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/portfolio-history.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/review-prompt.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/terms.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/security-phrase.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/site-links.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/site.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/theme.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/token-metadata.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/models/transfer.ts A data shape or display helper; the code that acts on it is listed.
+packages/core/src/points/curve.ts Points scoring math; ownership proofs and identity are listed.
+packages/core/src/points/formula.ts Points scoring math; ownership proofs and identity are listed.
+packages/core/src/points/index.ts Points scoring math; ownership proofs and identity are listed.
+packages/core/src/policy/index.ts A barrel: re-exports only.
+packages/core/src/ports/approval-presenter.ts A port interface; the adapters that hold keys or sign are listed.
+packages/core/src/ports/badge.ts A port interface; the adapters that hold keys or sign are listed.
+packages/core/src/ports/device-key.ts A port interface; the adapters that hold keys or sign are listed.
+packages/core/src/ports/downloads.ts A port interface; the adapters that hold keys or sign are listed.
+packages/core/src/ports/runtime.ts A port interface; the adapters that hold keys or sign are listed.
+packages/core/src/ports/storage.ts A port interface; the adapters that hold keys or sign are listed.
+packages/core/src/ports/timer.ts A port interface; the adapters that hold keys or sign are listed.
+packages/core/src/pricing/best-ask.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/pricing/fx.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/pricing/historical.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/pricing/index.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/pricing/portfolio.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/pricing/snapshots.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/pricing/spot.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/pricing/timeout.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/pricing/token-sources.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/recipients/index.ts A barrel: re-exports only.
+packages/runtime/src/handlers/browser-sites.ts User settings and lists: no keys, no signing, no page access.
+packages/runtime/src/handlers/connected-notice.ts Decides when the "connected with Gleam" notice shows, after a connect the grant already covered; it grants and revokes nothing.
+packages/runtime/src/handlers/contacts.ts User settings and lists: no keys, no signing, no page access.
+packages/runtime/src/handlers/review-prompt.ts User settings and lists: no keys, no signing, no page access.
+packages/runtime/src/handlers/terms.ts User settings and lists: no keys, no signing, no page access.
+packages/runtime/src/handlers/scans.ts User settings and lists: no keys, no signing, no page access.
+packages/runtime/src/handlers/security-phrase.ts User settings and lists: no keys, no signing, no page access.
+packages/runtime/src/index.ts The runtime barrel and the Platform port interface.
+packages/runtime/src/platform.ts The runtime barrel and the Platform port interface.
+packages/ui/src/components/wallet/ActivityRow.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/CollectibleThumbnail.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/EmptyState.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/FigurePlaceholder.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/NetworkErrorBanner.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/PortfolioChart.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/chart-path.ts Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/QrCode.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/SendReceiveActions.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/SkeletonRow.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/TokenGlyph.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/TokenRow.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/WatchOnlyBadge.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/image-cache.ts Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/index.ts Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/LookalikeBadge.tsx Static badge text; the add-token approval it marks signs nothing.
+packages/ui/src/components/wallet/logo-cache.ts Wallet, balance and activity display outside the approval preview.
+packages/ui/src/format/currency.ts Barrel, labels, fiat formatting and token defaults; display only.
+packages/ui/src/index.ts Barrel, labels, fiat formatting and token defaults; display only.
+packages/ui/src/labels.tsx Barrel, labels, fiat formatting and token defaults; display only.
+packages/ui/src/tokens/default-token-icons.ts Barrel, labels, fiat formatting and token defaults; display only.
+packages/ui/src/tokens/default-tokens.ts Barrel, labels, fiat formatting and token defaults; display only.
+apps/extension/src/adapters/runtime.ts Popup-to-background message transport; the dispatcher checks the caller tier and params, not this adapter.
+apps/extension/src/adapters/side-panel.ts Opens the side panel; takes no page input.
+apps/extension/src/adapters/site-notice.ts Opens the notice window on a URL the background builds; the window grants nothing.
+packages/app/src/app-platform/dapp-browser.ts Stub for hosts without a dApp browser; every call throws.
+packages/app/src/app.css Styles only.
+packages/runtime/src/dapp-error.ts Identity function that marks English-by-design error text for the lint.
+apps/extension/entrypoints/popup/index.tsx Entry point; mounts App.tsx.
+apps/extension/entrypoints/sidepanel/index.tsx Entry point; mounts App.tsx.
+apps/mobile/src/main.tsx Entry point; mounts App.tsx and remounts it when the invite gate changes.
+packages/app/src/App.tsx The shared shell; mounts the listed approval, onboarding and unlock screens; its only background calls read state and theme.
+packages/app/src/pointer-focus.ts Focus-ring styling; decides nothing.
+packages/app/src/theme.tsx Theme context and document attribute; display only.
+packages/app/src/screens/browser/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/browser/icons/ao.svg A bundled image the start screen draws; no script.
+packages/app/src/screens/browser/icons/bazar.svg A bundled image the start screen draws; no script.
+packages/app/src/screens/browser/icons/build-factory.svg A bundled image the start screen draws; no script.
+packages/app/src/screens/browser/icons/uploader.svg A bundled image the start screen draws; no script.
+packages/app/src/screens/browser/icons/iwashere.svg A bundled image the start screen draws; no script.
+packages/app/src/screens/browser/icons/paralith.svg A bundled image the start screen draws; no script.
+packages/app/src/screens/browser/icons/permatell.svg A bundled image the start screen draws; no script.
+packages/app/src/screens/browser/src/built-in-icons.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/browser/src/HistoryScreen.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/browser/src/StartScreen.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/browser/src/history.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/browser/src/useBrowserSites.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/browser/src/useVisitTime.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/collectibles/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/collectibles/src/ChangeTargetSheet.tsx The name change form; transfer-review (listed) shows the change and the background checks it.
+packages/app/src/screens/collectibles/src/CollectibleDetailView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/collectibles/src/NameTargetView.tsx The name change review screen; its layout is transfer-review (listed) and the background checks what is signed.
+packages/app/src/screens/collectibles/src/CollectiblesGallery.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/connected-apps/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/connected-apps/src/ConnectedAppsView.tsx Grant list and revoke buttons; revocation is the listed revokeGrant handler, which also rejects pending approvals.
+packages/app/src/screens/site-wallet/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/site-wallet/src/ConnectedNotice.tsx The "connected with Gleam" notice; its Disconnect is the listed stopGleamOnSite path and it grants nothing.
+packages/app/src/screens/site-wallet/src/SiteWalletCard.tsx The site card and its buttons; connecting goes through the listed approval window.
+packages/app/src/screens/site-wallet/src/UseGleamOnSiteView.tsx The "Use Gleam here" view; the grant itself is the listed approval window.
+packages/app/src/screens/site-wallet/src/site-card.ts Connect-picker display and permission preselection; the grant itself is the listed approval window.
+packages/app/src/screens/site-wallet/src/useActiveSite.ts Reads the active tab's site and offers dismiss/stop actions; the site-wallet decisions live in the listed handler.
+packages/app/src/screens/display-currency/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/display-currency/src/DisplayCurrencyView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/home-screen/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/home-screen/src/HomeScreenView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/language/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/language/src/LanguageView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/lock-settings/index.tsx Route entry; mounts lock-settings/src, which is listed.
+packages/app/src/screens/main-screen/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/MainScreenView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/ActivityDetailSheet.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/MainScreenNotice.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/useNotice.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/notice.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/useCollectiblesCatchUp.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/usePortfolioHistory.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/useTabSwipe.ts A home screen gesture; touches no data.
+packages/app/src/screens/main-screen/src/useNetworkSettings.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/useCollectibles.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/useReferences.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/activity/src/useSendCollectible.ts Background send call plus local cache cleanup; the transfer is built and checked by the listed background handlers.
+packages/app/src/screens/points/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/PointsTokenRow.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/PointsView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/RecentEarnings.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/ReferralLine.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/recentDays.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/SharePrompt.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/useCountUp.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/useFlash.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/useScanStats.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/manage-tokens/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/manage-tokens/src/ManageTokensView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/receive/index.tsx Route entry; mounts ReceiveView, which is listed.
+packages/app/src/screens/send/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/send/src/SendCollectibleView.tsx The collectible send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/settings-home/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/settings-home/src/AppearanceView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/settings-home/src/SettingsHomeView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/settings-home/src/AboutBuild.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/settings-home/src/useTheme.ts A screen outside the key, signing and approval paths.
+packages/app/src/airgap-wallet.ts Picks labels for an air-gapped wallet; signing and the device checks never read it.
+packages/app/src/screens/wallet-detail/index.tsx Route entry; mounts WalletDetailView, which is listed.
+packages/app/src/screens/terms/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/terms/src/TermsGate.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/wallet-switcher/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/wallet-switcher/src/WalletSwitcherView.tsx Wallet list and switch buttons; switching is the listed wallet-lifecycle handler.
+packages/app/src/screens/wallet-switcher/src/useSwitchWallet.ts Calls switchWallet, the listed wallet-lifecycle handler, and updates the cached state.
+packages/app/src/screens/wallet-switcher/src/useWalletValue.ts Adds up a wallet's balances times prices for display; moves nothing.
+packages/app/src/screens/wallet-switcher/src/WalletCard.tsx One wallet's card in the switcher; its buttons switch and open details through the view.
+packages/app/src/screens/wallet-switcher/src/orderByKind.ts Orders the wallet list for display: by kind, with one phrase's accounts together.
+packages/app/src/screens/wallet-switcher/src/useStackSettle.ts Slides the switcher's cards into place; display only.
+packages/app/src/screens/wallet-switcher/src/cardSurface.ts The wallet cards' edge and colour wash; display only.
+packages/app/src/screens/wallet-switcher/src/CardWatermark.tsx Draws the wallet avatar faintly on a card; display only.
+packages/app/src/screens/wallet-switcher/src/WalletFaceCard.tsx The wallet page's card: name, value and address, with the page's own copy button.
+packages/app/src/screens/wallet-switcher/src/CopyOnClick.tsx Makes a click on an address call its copy button's handler; copies nothing itself.
+apps/mobile/src/adapters/back-button.ts Android back-button handling; an unused press minimises the app instead of closing it, keeping the unlocked session.
+apps/mobile/src/adapters/qr-scanner.ts Barcode plugin wrapper; scanned text is validated by the listed send form and shown by transfer-review.
+apps/mobile/src/adapters/store-review.ts Store review prompt; the system decides whether anything shows.
+apps/mobile/src/adapters/connectivity.ts Reads the OS connection state for Airgap mode's warning; sends no request and no data crosses it.
+apps/mobile/src/adapters/camera-permission.ts Reads and asks for the OS camera permission and opens the app's settings page; no key, request or signature crosses it.
+apps/mobile/src/preview/index.ts Throwaway preview ports with an in-memory store; nothing persists.
+packages/core/src/ao/reply-schema.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/models/atomic-schema.ts Balance, token and result reads: a bug shows a wrong number, it doesn't sign.
+packages/core/src/models/concurrency.ts Promise plumbing: runs the caller's work and holds no data.
+packages/core/src/models/error-message.ts Turns a caught value into its message text.
+packages/core/src/models/http.ts Request timeouts and status checks; the code that reads each reply is listed or exempted on its own.
+packages/core/src/pricing/price-json.ts Fiat prices: display only, never part of what is signed.
+apps/extension/src/mount-root.tsx Mounts the app's React root; takes no input.
+apps/mobile/src/adapters/plugin-error.ts Reads a plugin rejection's code; no data crosses it.
+packages/app/src/security-phrase.ts Loads the security phrase's word; shown to the user, never trusted.
+packages/app/src/screens/activity/src/useWalletState.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/connected-apps/src/useConnectedApps.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/dapps/index.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/dapps/src/DappsView.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/send/src/useKnownAddresses.ts The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/main-screen/src/ActivityPanel.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/HomeHeader.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/AccountPill.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/TokensPanel.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/activityLabels.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/homeIcons.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/portfolioPrefs.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/tokenRows.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/useListDock.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/main-screen/src/useTokenRowControls.ts A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/AboutPoints.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/DeviceApprovalNote.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/EarnItems.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/LeaveControl.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/points/src/Standing.tsx A screen outside the key, signing and approval paths.
+packages/app/src/screens/send/src/ComposeStep.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/NetworkFeeLine.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/RecipientField.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/ReviewStep.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/SavedAddressesStep.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/SkeletonPickerRow.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/SuccessStep.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/TokenPickerStep.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/namedAddresses.ts The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/sendStep.ts The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/sendTokenFormat.ts The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/AmountInput.tsx The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/screens/send/src/amountInputFormat.ts The send form; transfer-review (listed) shows what is sent and the background checks it.
+packages/app/src/SubViewContent.tsx The shell's sub-view routing; mounts the listed screens and passes them only props.
+packages/app/src/app-views.ts The shell's view and active-wallet resolvers; no background calls.
+packages/app/src/lock-watch.ts Polls getState and shows the lock screen when the session ends; it never unlocks or signs.
+packages/ui/src/components/wallet/PortfolioChartEmptyLine.tsx Wallet, balance and activity display outside the approval preview.
+packages/ui/src/components/wallet/PortfolioChartHeadline.tsx Wallet, balance and activity display outside the approval preview.
+packages/core/src/pricing/ticker-text.ts Fiat prices: display only, never part of what is signed.
+packages/core/src/models/price-ticker.ts The toolbar price ticker's setting: display only, never part of what is signed.
+packages/runtime/src/price-ticker.ts The toolbar price ticker: reads public prices and writes a short text to the badge; it touches no key or approval, and only extension-tier callers set it.
+packages/app/src/price-ticker.ts The price ticker's setting rows: display only.

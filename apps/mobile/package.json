@@ -1,0 +1,50 @@
+{
+  "name": "@gleam/mobile",
+  "description": "Gleam - Arweave/AO wallet for iOS and Android",
+  "private": true,
+  "version": "2.5.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "ios": "vite build && cap sync ios && cap open ios",
+    "android": "vite build && cap sync android && cap open android",
+    "android:wifi": "scripts/android-wireless.sh"
+  },
+  "dependencies": {
+    "@capacitor-community/in-app-review": "8.0.0",
+    "@capacitor-community/privacy-screen": "8.0.0",
+    "@capacitor-community/sqlite": "8.1.1",
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/barcode-scanner": "3.1.6",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/network": "8.0.1",
+    "@capacitor/share": "8.0.3",
+    "@capgo/capacitor-native-biometric": "8.9.3",
+    "@gleam/app": "workspace:*",
+    "@gleam/cloud-backup": "workspace:*",
+    "@gleam/core": "workspace:*",
+    "@gleam/dapp-view": "workspace:*",
+    "@gleam/keystone": "workspace:*",
+    "@gleam/messaging": "workspace:*",
+    "@gleam/provider": "workspace:*",
+    "@gleam/runtime": "workspace:*",
+    "comlink": "4.4.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.2",
+    "vite-plugin-node-polyfills": "0.28.0"
+  }
+}

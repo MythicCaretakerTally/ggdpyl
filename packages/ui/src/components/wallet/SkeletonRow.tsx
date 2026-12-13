@@ -1,0 +1,17 @@
+// 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+/** No borders. The filled shapes carry the layout. Row rules would look like empty boxes. */
+export function SkeletonRow() {
+  return (
+    <div className="flex items-center gap-2.5 px-3.5 py-3">
+      <div className="h-[30px] w-[30px] flex-shrink-0 gleam-shimmer rounded-lg" />
+      <div className="flex flex-1 flex-col gap-1.5">
+        <div className="h-[11px] w-[65%] gleam-shimmer rounded-md" />
+        <div className="h-[11px] w-[40%] gleam-shimmer rounded-md" />
+      </div>
+      <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
+        <div className="h-[11px] w-12 gleam-shimmer rounded-md" />
+        <div className="h-[11px] w-12 gleam-shimmer rounded-md" />
+      </div>
+    </div>
+  );
+}

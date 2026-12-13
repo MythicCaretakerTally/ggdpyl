@@ -1,0 +1,28 @@
+{
+  "name": "@gleam/core",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./signer": "./src/signer/index.ts",
+    "./src/signer/*": null,
+    "./src/*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "arweave": "^3.1.0",
+    "hash-wasm": "4.13.0",
+    "node-forge": "1.4.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@dha-team/arbundles": "^1.2.0",
+    "@types/node-forge": "1.3.14",
+    "typescript": "^5.9.3"
+  }
+}

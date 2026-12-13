@@ -1,0 +1,106 @@
+import { useMemo, useState } from "react";
+import { FIAT_CURRENCIES, TOKEN_CURRENCIES, type DisplayCurrency, type RuntimePort } from "@gleam/core";
+import { ScreenHeader } from "@gleam/ui/src/primitives/screen-header.tsx";
+import { ChoiceRow, OptionSection } from "@gleam/ui/src/primitives/option-list.tsx";
+import { SearchField } from "@gleam/ui/src/primitives/search-field.tsx";
+import { useDisplaySettings } from "../../../display-settings";
+import { useLocale, useT } from "../../../i18n";
+
+export interface DisplayCurrencyViewProps {
+  runtime: RuntimePort;
+  onBack: () => void;
+}
+
+interface CurrencyOption {
+  code: DisplayCurrency;
+  name: string;
+}
+
+function fiatSymbol(code: string, locale: string): string {
+  try {
+    return (
+      new Intl.NumberFormat(locale, { style: "currency", currency: code, currencyDisplay: "narrowSymbol" })
+        .formatToParts(0)
+        .find((part) => part.type === "currency")?.value ?? ""
+    );
+  } catch {
+    return "";
+  }
+}
+
+function localizedName(names: Intl.DisplayNames | null, option: CurrencyOption): string {
+  try {
+    return names?.of(option.code) ?? option.name;
+  } catch {
+    return option.name;
+  }
+}
+
+export function DisplayCurrencyView({ runtime, onBack }: DisplayCurrencyViewProps) {
+  const t = useT();
+  const locale = useLocale();
+  const names = useMemo(() => {
+    try {
+      return new Intl.DisplayNames(locale, { type: "currency" });
+    } catch {
+      return null;
+    }
+  }, [locale]);
+  const { settings, update } = useDisplaySettings(runtime);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const matches = (option: CurrencyOption, shownName: string) =>
+    needle === "" ||
+    option.code.toLowerCase().includes(needle) ||
+    option.name.toLowerCase().includes(needle) ||
+    shownName.toLowerCase().includes(needle);
+  const tokens = TOKEN_CURRENCIES.filter((option) => matches(option, option.name));
+  const fiat = FIAT_CURRENCIES.filter((option) => matches(option, localizedName(names, option)));
+
+  const choose = async (code: DisplayCurrency) => {
+    await update({ currency: code });
+    onBack();
+  };
+
+  const renderOption = (option: CurrencyOption, symbol: string, shownName: string) => {
+    const selected = settings?.currency === option.code;
+    return (
+      <ChoiceRow key={option.code} selected={selected} onSelect={() => void choose(option.code)}>
+        <span className="w-10 flex-shrink-0 text-label font-semibold text-foreground">{option.code}</span>
+        <span className="min-w-0 flex-1 truncate text-label text-muted">{shownName}</span>
+        {symbol && symbol !== option.code ? <span className="flex-shrink-0 text-label text-faint">{symbol}</span> : null}
+      </ChoiceRow>
+    );
+  };
+
+  return (
+    <div className="flex min-h-full flex-col">
+      <ScreenHeader title={t("displayCurrency.title")} onBack={onBack} />
+
+      <div className="flex flex-1 flex-col gap-6 px-6 phone:px-5 pb-6 pt-4">
+        <SearchField
+          aria-label={t("displayCurrency.searchLabel")}
+          placeholder={t("displayCurrency.searchPlaceholder")}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          autoFocus
+        />
+
+        <div role="radiogroup" aria-label={t("displayCurrency.title")} className="flex flex-col gap-6">
+          {tokens.length > 0 ? (
+            <OptionSection title={t("displayCurrency.sectionTokens")}>{tokens.map((option) => renderOption(option, "", option.name))}</OptionSection>
+          ) : null}
+          {fiat.length > 0 ? (
+            <OptionSection title={t("displayCurrency.sectionCurrencies")}>
+              {fiat.map((option) => renderOption(option, fiatSymbol(option.code, locale), localizedName(names, option)))}
+            </OptionSection>
+          ) : null}
+          {tokens.length === 0 && fiat.length === 0 ? (
+            <p className="py-3 text-center text-caption text-muted">{t("displayCurrency.noMatch", { query: query.trim() })}</p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+

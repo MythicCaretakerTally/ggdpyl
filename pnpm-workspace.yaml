@@ -1,0 +1,48 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "apps/mobile/plugins/*"
+allowBuilds:
+  esbuild: true
+  keccak: true
+  lefthook: true
+  secp256k1: true
+overrides:
+  elliptic: ^6.6.1
+  secp256k1: ^5.0.1
+  "@ethersproject/providers>ws": ^7.5.14
+  jsdom>ws: ^8.21.3
+  image-size: ^2.0.3
+  "brace-expansion@>=4.0.0 <5.0.12": ^5.0.12
+  source-map-js: ^1.2.2
+  "semver@>=6.0.0 <6.3.2": ^6.3.2
+  "semver@>=7.0.0 <7.8.6": ^7.8.6
+  shell-quote: ^1.11.0
+  cross-spawn: ^7.1.0
+  # @capacitor/cli asks for ^7.5.3; every 7.x advisory is fixed in 8.0.2 or later.
+  tar: ^8.0.2
+  # Stryker core pins minimatch 10.2.6 exactly; the fixes (GHSA-c859-jr93-m5j4, GHSA-3924-r96c-gp9w) are in 11.0.10.
+  "@stryker-mutator/core>minimatch": ^11.0.10
+  # web-ext's multimatch 8 asks for ^10.2.6; the same fixes are in 11.x, and its import is unchanged.
+  multimatch>minimatch: ^11.0.12
+  pbkdf2: ^3.1.7
+  "@keystonehq/bc-ur-registry-arweave>uuid": ^11.1.1
+  xcode>uuid: ^11.1.1
+  vite: ^8.3.3
+  # typed-rest-client pins qs 6.15.1 (GHSA-4mjr-xmp4-gh2g and three more).
+  # It reaches us only through Stryker's unused dashboard reporter.
+  typed-rest-client>qs: ^6.16.1
+  # Exact: recovery-phrase import derives RSA keys with forge's prime search
+  # (core/keys/mnemonic-jwk.ts). Bump only with its reference vectors passing.
+  node-forge: 1.4.4
+# Hijacked npm releases are usually caught and pulled within a day or two;
+# refusing anything younger than 3 days keeps them out of the lockfile.
+# Setting it explicitly also makes pnpm fail instead of auto-excluding.
+minimumReleaseAge: 4320
+# Fail when a version was published with weaker provenance than an earlier
+# one, the usual sign of a stolen npm token.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # 6.3.1 is a ReDoS backport published without provenance after 7.x had it.
+  - semver@6.3.1

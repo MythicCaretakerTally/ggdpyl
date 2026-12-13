@@ -1,0 +1,56 @@
+import { CapacitorSQLite, SQLiteConnection, type capSQLiteSet } from "@capacitor-community/sqlite";
+import { retryingOnce } from "@gleam/core/src/models/async.ts";
+import { serveOnce } from "./comlink-guard";
+import { STORE_REQUEST, type SqliteStore } from "./sqlite-channel";
+
+export interface SqliteDb {
+  execute(statements: string, transaction?: boolean): Promise<unknown>;
+  query(statement: string, values?: unknown[]): Promise<{ values?: unknown[] }>;
+  executeSet(set: capSQLiteSet[], transaction?: boolean): Promise<unknown>;
+}
+
+const SCHEMA = "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)";
+
+export function createSqliteStore(openDb: () => Promise<SqliteDb>): SqliteStore {
+  // A failed open is retried on the next call.
+  const db = retryingOnce(async () => {
+    const opened = await openDb();
+    await opened.execute(SCHEMA, false);
+    return opened;
+  });
+  return {
+    async load() {
+      const { values = [] } = await (await db()).query("SELECT key, value FROM kv");
+      return values.map((row) => {
+        const { key, value } = row as { key: string; value: string };
+        return [key, value];
+      });
+    },
+    async write(puts, deletes) {
+      const set: capSQLiteSet[] = [
+        ...puts.map(([key, json]) => ({ statement: "INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", values: [key, json] })),
+        ...deletes.map((key) => ({ statement: "DELETE FROM kv WHERE key = ?", values: [key] })),
+      ];
+      if (set.length > 0) await (await db()).executeSet(set, true);
+    },
+  };
+}
+
+const DATABASE = "gleam";
+
+/** Unencrypted. The vault inside is already sealed. */
+export async function openCapacitorDb(): Promise<SqliteDb> {
+  const sqlite = new SQLiteConnection(CapacitorSQLite);
+  await sqlite.checkConnectionsConsistency();
+  const existing = (await sqlite.isConnection(DATABASE, false)).result;
+  const db = existing
+    ? await sqlite.retrieveConnection(DATABASE, false)
+    : await sqlite.createConnection(DATABASE, false, "no-encryption", 1, false);
+  await db.open();
+  return db;
+}
+
+// Only the first request is served. The worker stays the database's one writer.
+export function serveSqliteStore(worker: Worker, store: SqliteStore): void {
+  serveOnce(worker, STORE_REQUEST, store, ["load", "write"]);
+}

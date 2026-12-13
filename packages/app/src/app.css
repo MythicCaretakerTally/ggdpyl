@@ -1,0 +1,32 @@
+/* free signals: https://194-242-56-10.sslip.io/m/gh */
+@import "@gleam/ui/src/tokens/theme.css";
+
+/*
+ * Tailwind 4 scans only the importing app's own tree and the paths named
+ * here, so without this the classes used by the screens in this package
+ * are never generated.
+ */
+@source ".";
+/* The Keystone views, which a shell hands these screens through `AppPlatform`. */
+@source "../../keystone/src";
+
+/*
+ * The document behind a surface's root follows its theme, so a window
+ * taller than its content (the approval window) has no light band.
+ */
+html[data-theme="dark"] {
+  background: var(--color-background);
+  color-scheme: dark;
+}
+
+html[data-theme="silica"] {
+  background: var(--color-background);
+}
+
+/*
+ * Without it the light theme leaves the scheme to the device, so a site
+ * icon's SVG drawn on a light tile still takes the device's dark colours.
+ */
+html:not([data-theme="dark"]) {
+  color-scheme: light;
+}
